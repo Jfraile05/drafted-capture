@@ -1,4 +1,4 @@
-# Sidekick: Chrome Web Store submission copy (version 1.0.19)
+# Sidekick: Chrome Web Store submission copy (version 1.0.28)
 
 Paste each block into the matching field in the Developer Dashboard. Sections
 follow the dashboard tabs: Package, Store listing, Privacy, Distribution.
@@ -9,7 +9,7 @@ upload this package to it so existing installs update. A new item gets a new ID.
 
 ## Package
 
-Upload `store/release/sidekick-1.0.19.zip`, built with `npm run build` and zipped
+Upload `store/release/sidekick-1.0.28.zip`, built with `npm run build` and zipped
 from inside `dist/` so `manifest.json` sits at the top of the zip.
 
 The item name and summary come from the manifest:
@@ -50,8 +50,8 @@ Sidekick is in beta. You need a Drafted account to record.
   - `store/sidekick-shot-1-record.png`
   - `store/sidekick-shot-2-review.png`
   - `store/sidekick-shot-3-privacy.png`
-- Small promo tile (440x280) is optional. `store/promo-small-440x280.png` still
-  shows the old "drafted. Capture" branding, so leave it off for now.
+- Small promo tile (440x280): `store/promo-small-440x280.png`
+- Marquee promo tile (1400x560): `store/promo-marquee-1400x560.png`
 
 **Official URL / homepage:** https://joindrafted.com
 
