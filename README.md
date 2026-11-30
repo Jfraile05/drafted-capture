@@ -101,6 +101,16 @@ options pages, and auto-generated web-accessible resources.
    step with its screenshot and crosshair, draw segments over spans of steps to
    label them as tasks after the fact, annotate, and replay.
 
+### Send a reviewed workflow to Sovereign
+
+Open your paired local private installation at `http://127.0.0.1:8788` or
+`http://localhost:8788`. In Capture's review panel, open **Send to Sovereign**,
+choose the labeled segment and destination job, then confirm and send. A saved
+receipt opens the job's **Teach** view for outcome review. Re-sending an unchanged
+segment returns the existing evidence. Automatic local discovery needs the
+matching Sovereign release. Browser workspaces and hosted private job connections
+are available in the same destination menu.
+
 ## Earnings dashboard
 
 The main menu shows estimated earnings and active hours above the workflow
