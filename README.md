@@ -1,238 +1,82 @@
-# drafted. Capture
+# Drafted Capture
 
-Ambient computer-use trajectory recorder. Flip it on, do anything across any
-tab, and every click, keystroke, scroll, navigation, and screen state becomes
-structured training data. Sessions sync automatically to the selected Drafted
-project. Label tasks afterward in the review panel.
+**Show Sidekick how the work gets done.**
 
-This is the ambient sibling of `drafted-computer-use`. Where that one is
-task-first (describe a task, then do it), this one is capture-first: there is no
-prompt up front and no single-tab limit. You turn it on and it watches
-everything, everywhere, until you turn it off.
+Drafted Capture is the Chrome extension that turns real browser work into a sequence you can inspect, replay, and label.
+Record while you work, mark the steps that belong to a task, then send that example to Sovereign so it can be reviewed and tested as part of a job.
 
-## Why it is built this way
-
-A few decisions are load bearing:
-
-- **One declarative content script in every frame, dormant until told.** It is
-  injected at `document_start` into all frames but attaches zero listeners until
-  the service worker says capture is on. Cost when idle is a single message
-  listener. When a new tab or page loads mid-capture, it asks the worker for the
-  current state and self-starts, so capture is truly continuous across tabs.
-- **Every screenshot goes through one rate-limited queue.**
-  `chrome.tabs.captureVisibleTab` throws past roughly two calls per second. A
-  burst of clicks would blow through that instantly, so all captures funnel
-  through `captureQueue.ts`, which spaces calls, coalesces requests that pile up,
-  deduplicates identical frames by hash, and never throws. A capture that cannot
-  happen (protected page, quota) yields `screenshot: null` and the action is
-  still recorded, so the trajectory stays complete.
-- **Coordinates are CSS pixels, screenshots are device pixels.** Every screenshot
-  carries the `devicePixelRatio` at capture time. To place a crosshair you
-  multiply the coordinate by dpr, then scale to the rendered image. This is why
-  crosshairs land correctly on Retina displays instead of drifting up and left.
-- **Live vs archived split.** While capturing, a small live session lives in
-  `chrome.storage.session` (counts, stats, a short recent feed). The full step
-  array lives in IndexedDB. On stop, the worker assembles the complete archived
-  session and clears the live state. UIs subscribe to the live session reactively
-  and never ship screenshots around to render counters.
-
-## Architecture
-
-Manifest V3, four contexts.
-
-```
-src/
-  background/        service worker (the brain)
-    index.ts         message router, tab listeners, alarm, command, recovery
-    session.ts       start / pause / resume / stop lifecycle + archive
-    coordinator.ts   event -> Step assembly, screenshots, tab events, guards
-    sync.ts          background queue wakeups and recovery alarms
-  content/           injected into all frames, dormant until SET_CAPTURE
-    index.ts         lifecycle, message listener
-    capture.ts       passive event listeners, keystroke buffering, scroll throttle
-    dom.ts           DOM context extraction (selector, xpath, aria, masking)
-    overlay.ts       shadow-DOM recording badge (top frame only)
-  popup/             one-flip on/off control + live stats + recent feed
-  panel/             review timeline, inspector, replay, task segmentation
-  options/           settings
-  shared/
-    types.ts         the frozen contract every context imports
-    constants.ts     defaults, tuning, storage keys
-    storage/         IndexedDB layer + live session / settings accessors
-    utils/           captureQueue, screenshot, selector, crypto, format
-    syncQueue.ts     durable automatic uploads and retry backoff
-    hooks.ts         useLiveSession, useSettings, sendMessage
-    actionIcons.ts   ActionType -> Phosphor component (tree-shaken)
+```mermaid
+flowchart LR
+    W["Work in Chrome"] --> C["Capture<br/>Save steps in order"]
+    C --> R["Review panel<br/>Replay and label a task"]
+    R -->|"Confirm and send"| S["Sovereign<br/>Review teaching evidence"]
 ```
 
-## Develop
+[Start recording](#record-and-review) · [Send a task to Sovereign](#send-a-task-to-sovereign) · [Drafted Sovereign](https://github.com/pecchioducharne/drafted-sovereign)
 
-```bash
-cd drafted-capture
-npm install        # or reuse node_modules from the sibling package
-npm run dev        # vite + crxjs watch -> dist/
+## Record and review
+
+Start in the toolbar and work the way you normally do.
+Capture follows the active tab as you switch between sites, saving actions and page context alongside screenshots when available.
+One session might contain two different tasks, such as checking a support ticket and updating a tracker.
+In the review panel, you can replay the session and mark just the steps for the task you want to share.
+
+1. **Sign in** with your Drafted account, choose a workflow, and start from the toolbar or press `Ctrl+Shift+Y` on Windows and Linux or `Cmd+Shift+Y` on macOS.
+2. **Pause or stop** from the recording controls. Stopping saves the session to the browser's local archive.
+3. **Review** the timeline in the side panel. Inspect individual steps, replay the session, and label the range that belongs to your task.
+
+![Capture review panel showing an ordered timeline beside a sample flight search](store/sidekick-shot-2-review.png)
+
+## Send a task to Sovereign
+
+[Drafted Sovereign](https://github.com/pecchioducharne/drafted-sovereign) is the teaching and execution side of the same system.
+Capture supplies the demonstration.
+Sovereign reviews it as evidence, tests the resulting job on fresh cases, and requires approval for a release.
+
+1. Open and pair your private Sovereign workspace at [http://127.0.0.1:8788](http://127.0.0.1:8788/) or [http://localhost:8788](http://localhost:8788/). Keep the tab open with a job ready to accept recordings.
+2. In Capture's review panel, open **Send to Sovereign**, choose a labeled segment and its destination job, then confirm and send.
+3. Follow the receipt into the private job's **Teach** view to review the outcome. Sending the same unchanged segment to the same paired local job returns the existing evidence.
+
+The transfer contains the selected steps and omits screenshots, sensitive inputs, and URL query strings.
+Private jobs accept steps from their approved sites.
+The same menu supports browser workspaces and hosted private jobs with a job connection. [Sovereign integration guide](https://github.com/pecchioducharne/drafted-sovereign/tree/main/integrations/drafted-capture)
+
+## Inside the extension
+
+| Component | What it owns |
+| --- | --- |
+| [Content scripts](src/content/) | Collect actions and page context from frames while recording and show the recording indicator on the page. |
+| [Service worker](src/background/) | Coordinates tabs, privacy checks, step assembly, screenshots, and session recovery. One queue limits screenshot calls and deduplicates frames. A saved step can have no screenshot. |
+| [Local storage](src/shared/storage/) | Keeps live counters in Chrome session storage and steps, screenshots, and archived sessions in IndexedDB. |
+| [Popup and side panel](src/popup/) | Provide recording controls and stats in the popup, with inspection, replay, and task labels in the [review panel](src/panel/). |
+| [Sovereign handoff](src/enterprise/) | Prepares the selected segment, checks destination scope, and returns the receipt to the reviewer. |
+| [Project sync](src/offscreen/) | Uploads eligible contributor recordings through a durable queue that can retry after failures and browser restarts. |
+
+## Privacy and project sync
+
+Capture starts when you start a session, and recording is visible in the page indicator.
+It masks detected sensitive content before storage and can hide all typed values.
+Sensitive screens pause recording until you choose whether to continue.
+Incognito and uninspectable screens produce no saved frames. [Privacy rules and deployment](docs/privacy-policy.md)
+
+Eligible contributor sessions can sync to Drafted according to your account, selected workflow, and build configuration.
+For local Generalist practice, set `upload` to `false` in [`src/config/local-workflow.json`](src/config/local-workflow.json) before building.
+Sovereign transfers use **Send to Sovereign** and require confirmation for each selected segment.
+The contributor dashboard shows estimated earnings based on active recording time and the workflow rate saved at start. [Project assignment and sync setup](docs/workflow-assignments.md)
+
+## Build from source
+
+From the repository root, use Node.js 22 and Chrome 116 or newer.
+
+```sh
+npm ci
+npm run build
 ```
 
-Load `dist/` via `chrome://extensions` -> Developer mode -> Load unpacked.
+Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `dist/`.
+Use `npm run dev` for a watch build.
+Reload the extension after service worker changes and refresh the page under capture after content script changes.
 
-The content script change requires reloading the page under capture; service
-worker changes require the reload icon on the extension card.
-
-## Build
-
-```bash
-npm run typecheck   # tsc --noEmit
-npm run lint        # biome
-npm run build       # tsc + vite build -> dist/
-```
-
-The build produces a loadable `dist/` with the content script registered in all
-frames, the background as an ES-module service worker, the side panel, popup, and
-options pages, and auto-generated web-accessible resources.
-
-## Use
-
-1. Click the toolbar icon. First run shows a three-line explainer.
-2. Press the big toggle (or `Ctrl/Cmd+Shift+Y`). Capture starts across every tab.
-3. Do anything. A small `drafted.` badge sits bottom-right of each top frame. The
-   popup shows live counts, a timer, and a recent-actions feed.
-4. Press Stop. The session is archived locally.
-5. Open the review panel (clock icon). Step through the timeline, inspect any
-   step with its screenshot and crosshair, draw segments over spans of steps to
-   label them as tasks after the fact, annotate, and replay.
-
-### Send a reviewed workflow to Sovereign
-
-Open your paired local private installation at `http://127.0.0.1:8788` or
-`http://localhost:8788`. In Capture's review panel, open **Send to Sovereign**,
-choose the labeled segment and destination job, then confirm and send. A saved
-receipt opens the job's **Teach** view for outcome review. Re-sending an unchanged
-segment returns the existing evidence. Automatic local discovery needs the
-matching Sovereign release. Browser workspaces and hosted private job connections
-are available in the same destination menu.
-
-## Earnings dashboard
-
-The main menu shows estimated earnings and active hours above the workflow
-picker. Totals refresh after a session is saved, edited, or removed and when
-the popup opens. Only retained sessions owned by the signed-in account with
-a saved workflow rate are included. Generalist practice totals stay separate
-from assigned-project totals; legacy sessions without a rate are excluded.
-
-The calculation uses active milliseconds with pauses removed, multiplied by
-the hourly rate saved when recording started. Estimates retain microdollars
-so short sessions are not rounded away before the total is displayed in cents.
-New project uploads include the same `capture_earnings_estimate` calculation.
-
-These are device-local estimates, not confirmed payouts or a cross-device
-earnings balance. Backend ledger reconciliation remains pending the real
-project and earnings backend. Transport tests verify identical estimate values
-against an isolated backend stub, not the deployed service.
-
-## Live earnings ticker
-
-The existing on-page bubble shows estimated earnings for the current session
-and its active recording time. It uses the same pinned workflow rate, pause
-intervals, and microdollar calculation as saved sessions and the dashboard.
-The timer updates on second boundaries; dollar amounts display cents, so at
-$1/hour the amount changes roughly every 36 seconds. These remain estimates.
-
-Manual and privacy pauses freeze both values. Navigation restores the clock
-from the worker, and returning to a hidden tab catches up from timestamps.
-The paused ticker sits above a privacy prompt. Stop removes it and clears its
-timer. A missing legacy workflow rate displays N/A instead of invented earnings.
-Tests verify that the final estimate equals the saved session's contribution
-to the dashboard, including stopping while paused.
-
-## URL categories
-
-Captured steps store `origin.site` with a normalized domain and automatic category.
-The rules live in `src/config/url-categories.json`. Add domains or a path prefix
-there to extend the map. Subdomains match on a dot boundary, with more specific
-hosts and paths taking precedence. Unknown sites retain their domain and use
-`uncategorized`; invalid or browser-internal URLs have an empty domain.
-
-URL changes, tab switches, actions, and periodic screenshots all use the same
-classifier. Screenshot capture checks the active tab and URL before and after
-capture and discards mismatched frames. New and edited task segments store a
-deduplicated `sites` list for their inclusive step range. Manual task categories
-and labels remain separate. The review panel shows the step's site category;
-task site lists stay collapsed until opened.
-
-Older sessions derive missing tags when reviewed or uploaded, without rewriting
-archives. Existing saved tags remain stable when rules change. Initial uploads
-and subsequent task-label updates include segment tags. This map categorizes
-sites; it does not grant permission to capture them or replace privacy gates.
-
-## Automatic sync
-
-This build enables the local Generalist workflow for trying the recording flow
-without backend assignments. Generalist recordings stay on the device and show
-"On this device". Disable `src/config/local-workflow.json` before switching to
-the real project workflow flow below.
-
-Sign in, choose an assigned workflow, and select Start a task. Workflows and
-rates are defined in `src/config/workflows.json`; Drafted controls student
-assignments. See [workflow assignment setup](docs/workflow-assignments.md) for
-the backend contract and deployment prerequisites. Start checks access against
-the server, including starts from the keyboard shortcut.
-
-Stopped sessions are archived in IndexedDB with their account, assigned project,
-workflow rate and sync revision. A hidden offscreen page
-uploads independently of the popup; a Chrome alarm retries after failures and
-browser restarts. The interface shows only Uploading or Synced. Synced requires
-a server acknowledgement of every captured screenshot and the session record.
-
-New sessions require an assigned project. Older sessions without a project
-remain on the device until their destination is configured.
-Existing archives with no recorded owner are never assigned to another account.
-The stable session ID prevents duplicate task creation after a lost receipt.
-
-The interval between periodic screenshots is fixed at two seconds in config.
-Action-triggered screenshots retain their existing capture behavior.
-
-## Privacy
-
-Redaction runs in the extension before anything is stored. Emails, card numbers,
-SSNs, API keys, tokens, and sensitive URL parameters are replaced with
-placeholders such as `[email]`. Typed text in password, card, and one-time-code
-fields is never stored, and "Mask all input values" hides every typed value.
-Screenshots mask detected sensitive regions before storage. Managed privacy gates
-inspect the active page, including accessible frames and open shadow roots,
-before actions and screenshots, and again before persisting a screenshot.
-Banking, checkout, inboxes, login screens, and detected sensitive fields pause
-capture and require an explicit choice. Approval applies to that screen only;
-navigation, a new document, or a policy revision requires a fresh check.
-
-The popup and on-page prompt offer "Resume recording" and "Keep paused".
-The pause survives closing the popup and service worker restarts. A gate or
-Pause invalidates in-flight capture permits. Sensitive-domain settings and the
-continuous-video option have been removed. Continuous desktop video bypasses
-page inspection, so new video recording is disabled; existing archives remain
-readable. The optional personal allowlist can only restrict capture further.
-Incognito and uninspectable screens produce no saved frames.
-
-Built-in domain and route rules live in `src/config/privacy-policy.json`.
-The extension checks for a newer managed policy on worker startup and hourly,
-retains the last valid version offline, and falls back to the bundled policy.
-No student UI or message writes the managed policy. See
-[privacy policy deployment](docs/privacy-policy.md) for the backend setup still
-required to publish live updates and for the detection limitations.
-
-## Known limits (v1)
-
-- The current backend stores trajectory steps in a single Firestore document.
-  Long sessions can exceed Firestore's [1 MiB document limit](https://firebase.google.com/docs/firestore/quotas#collections_documents_and_fields).
-  They remain queued locally, but need a chunked storage contract and matching
-  backend reader before long-session uploads can be signed off.
-- Item 1's live project upload acceptance check is pending a real project
-  destination. Queue and transport tests use an isolated backend stub, not the
-  deployed Firestore rules.
-- Step appends and live-session updates are read-modify-write. Under extreme
-  concurrent event bursts a step could in theory interleave. The capture queue
-  serializes the slow path, so in practice this is rare. A future pass can move
-  appends to an atomic IndexedDB cursor write.
-- Cross-origin iframe coordinates are reported relative to their own frame; the
-  top-frame common case is exact.
+Run `npm test`, `npm run typecheck`, and `npm run lint` for local checks. [Message and recording contracts](CONTRACT.md)
 
 Proprietary. Drafted Inc.
