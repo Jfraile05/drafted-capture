@@ -33,7 +33,7 @@ function isPhone(match: string): boolean {
   return digits >= PHONE_DIGITS.min && digits <= PHONE_DIGITS.max;
 }
 const SENSITIVE_PARAM =
-  /([?&#;]|^)((?:access_|id_|refresh_)?token|code|(?:api_?)?key|secret|passw(?:or)?d|pwd|auth|session(?:_?id)?|sid|signature|sig)=([^&#]*)/gi;
+  /([?&#;]|^)((?:access_|id_|refresh_)?token|code|(?:api_?)?key|secret|passw(?:or)?d|pwd|auth|session(?:_?id)?|sid|signature|sig|ticket)=([^&#]*)/gi;
 
 // The signed-in student's own name and email. No detector can find names in
 // general, but the student's own name is the one most likely to be on screen
@@ -62,13 +62,32 @@ export function ownTerms(identity: {
   return [...terms];
 }
 
-/** One case-insensitive pattern for `ownTerms`, matching whole words only, so
- *  "Jordan" is masked but "Jordanian" is not. Null when there is nothing to match. */
+// Each base letter and its accented forms (a: àáâãäå...), so "Víctor" in the
+// profile also masks "Victor" on the page, and the reverse.
+const ACCENTED = new Map<string, string>();
+for (let code = 0xc0; code <= 0x24f; code++) {
+  const ch = String.fromCharCode(code);
+  const base = ch.normalize('NFD')[0].toLowerCase();
+  if (base !== ch.toLowerCase() && /^[a-z]$/.test(base)) {
+    ACCENTED.set(base, (ACCENTED.get(base) ?? base) + ch);
+  }
+}
+
+/** A term as a pattern that ignores accents, in composed or decomposed text. */
+function accentInsensitive(term: string): string {
+  return [...term.normalize('NFD').replace(/\p{M}/gu, '')]
+    .map((ch) => {
+      const forms = ACCENTED.get(ch.toLowerCase());
+      return forms ? `[${forms}]\\p{M}*` : ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    })
+    .join('');
+}
+
+/** One case- and accent-insensitive pattern for `ownTerms`, matching whole words
+ *  only, so "Jordan" is masked but "Jordanian" is not. Null when there is nothing to match. */
 export function ownPattern(terms: readonly string[]): RegExp | null {
   if (terms.length === 0) return null;
-  const alternatives = [...terms]
-    .sort((a, b) => b.length - a.length)
-    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const alternatives = [...terms].sort((a, b) => b.length - a.length).map(accentInsensitive);
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
 }
 
@@ -162,5 +181,50 @@ export function redactStep(
   }
 
   origin.url = redactUrl(origin.url, own);
-  origin.title = redactText(origin.title, own);
+  // A loading tab's title is its URL, tokens included.
+  origin.title = redactUrl(origin.title, own);
+}
+
+// Text that `redactStep` already replaced.
+const REDACTED = /\[(?:secret|email|ssn|card|phone|name|redacted)\]/;
+// A character typed with alt or shift held, like alt+@ on Spanish keyboards.
+const TYPED_KEY = /^(?:(?:alt|shift)\+)+(.)$/u;
+
+/** Typing is stored in chunks (a pause, Backspace or alt+@ ends one), so an
+ *  email or name split across chunks gets past `redactStep`. This rebuilds what
+ *  was typed into each field and, if any of it is sensitive, replaces every chunk
+ *  typed into that field in that stretch. Run once on a finished session. */
+export function redactTypedRuns(steps: Step[], own?: RegExp | null): void {
+  let run: Step[] = [];
+  let runKey: string | null = null;
+  const close = () => {
+    let typed = '';
+    for (const s of run) {
+      if (s.action.type === 'type') typed += s.action.text ?? '';
+      else if (s.action.key === 'Backspace') typed = typed.slice(0, -1);
+      else typed += TYPED_KEY.exec(s.action.key ?? '')?.[1] ?? '';
+    }
+    const check = [typed, ...run.map((s) => s.dom?.input_value ?? '')].join('\n');
+    // shortcut: hides the whole stretch, not just the sensitive part; upgrade if
+    // long typing runs lose too much text.
+    if (!REDACTED.test(check) && redactText(check, own) === check) return;
+    for (const s of run) {
+      if (s.action.type !== 'type') continue;
+      s.action.text = '[redacted]';
+      if (s.dom?.input_value) s.dom.input_value = '[redacted]';
+    }
+  };
+  for (const s of steps) {
+    const type = s.action.type;
+    // Timer screenshots and scrolls happen while typing; they do not end a stretch.
+    if (type === 'wait' || type === 'screenshot' || type === 'scroll') continue;
+    const key = s.dom ? `${s.origin.tab_id}:${s.origin.frame_id}:${s.dom.selector}` : null;
+    if (key === null || key !== runKey) {
+      close();
+      run = [];
+      runKey = key;
+    }
+    if (key !== null && (type === 'type' || type === 'key')) run.push(s);
+  }
+  close();
 }

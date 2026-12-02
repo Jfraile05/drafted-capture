@@ -55,7 +55,8 @@ describe('managed privacy policy', () => {
     for (const [url, category] of [
       ['https://secure.chase.com/', 'banking'], ['https://shop.example/checkout', 'payment'],
       ['https://shop.example/#/payment', 'payment'], ['https://unknown.example/inbox', 'messaging'],
-      ['https://mail.google.com/', 'messaging'], ['https://example.com/login', 'login'],
+      ['https://mail.google.com/', 'messaging'], ['https://outlook.cloud.microsoft/mail/', 'messaging'],
+      ['https://example.com/login', 'login'],
       ['https://mychart.com/', 'healthcare'], ['https://id.me/', 'government'],
       ['https://vault.bitwarden.com/', 'passwords'],
     ]) assert.ok(privacyReasonsForUrl(url, BUILTIN_PRIVACY_POLICY).includes(category as any), url);

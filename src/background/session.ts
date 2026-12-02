@@ -28,6 +28,7 @@ import {
   setLiveSession,
   withLiveLock,
 } from '../shared/storage/live';
+import { getOwnTerms } from '../shared/storage/ownTerms';
 import type {
   CaptureControlRequest,
   CaptureState,
@@ -40,6 +41,7 @@ import type {
 } from '../shared/types';
 import { tagSegment } from '../shared/urlCategories';
 import { resetCaptureQueue } from '../shared/utils/captureQueue';
+import { ownPattern, redactTypedRuns } from '../shared/utils/redact';
 import { selectWorkflow, selectedWorkflow, workflowSnapshot } from '../shared/workflows';
 import { scheduleIdleCheck } from './idle';
 import { clearIdleNotices, showIdleNotice } from './idleNotice';
@@ -356,6 +358,8 @@ async function finishCapture(request: CaptureControlRequest): Promise<string | n
   // Now archive. Wrapped so a storage hiccup never propagates as a failed Stop.
   try {
     const steps = await getSteps(live.id);
+    // Last pass before the session is stored for review and upload.
+    redactTypedRuns(steps, ownPattern(await getOwnTerms().catch(() => [])));
     // Stop can wake a suspended worker before its idle alarm is delivered.
     const lastActivity = live.last_activity_at ?? endedAt;
     if (

@@ -47,6 +47,7 @@ describe('URL categories', () => {
     assert.equal(classifyUrl('https://google.com/travel/flights-other').category, 'travel');
     assert.equal(classifyUrl('https://google.com/traveller').category, 'uncategorized');
     assert.equal(classifyUrl('https://outlook.office.com/').category, 'email');
+    assert.equal(classifyUrl('https://outlook.cloud.microsoft/mail/inbox').category, 'email');
     assert.equal(classifyUrl('https://office.com/').category, 'productivity');
   });
 

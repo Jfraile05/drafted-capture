@@ -1,4 +1,4 @@
-# Sidekick: Chrome Web Store submission copy (version 1.0.28)
+# Sidekick: Chrome Web Store submission copy (version 1.0.29)
 
 Paste each block into the matching field in the Developer Dashboard. Sections
 follow the dashboard tabs: Package, Store listing, Privacy, Distribution.
@@ -9,7 +9,7 @@ upload this package to it so existing installs update. A new item gets a new ID.
 
 ## Package
 
-Upload `store/release/sidekick-1.0.28.zip`, built with `npm run build` and zipped
+Upload `store/release/sidekick-1.0.29.zip`, built with `npm run build` and zipped
 from inside `dist/` so `manifest.json` sits at the top of the zip.
 
 The item name and summary come from the manifest:
@@ -35,7 +35,7 @@ Privacy
 - Nothing is recorded until you press Start, and incognito windows are never recorded.
 - Password, card, contact and address fields are blacked out in screenshots, and what you type in them is never saved.
 - Emails, phone numbers, card numbers and ID numbers on the page are blacked out before a screenshot is saved.
-- Banking, email, login, payment and health pages pause recording until you choose to continue.
+- Banking, email, messaging, health, government and password manager sites pause recording until you choose to continue. On sign-in and payment pages, the fields are blacked out instead.
 - You can limit recording to sites you pick, or hide everything you type.
 
 Sidekick is in beta. You need a Drafted account to record.
@@ -69,7 +69,7 @@ tabs:
 Used to know which tab and page each recorded step belongs to, to take a screenshot of the active tab, and to keep one recording going as the user moves between tabs. Tab data is read only while recording is on.
 
 scripting:
-Used to add the recording listener to tabs that were already open when the user pressed Start, and to check a page for sensitive content (such as an email inbox or a sign-in form) so recording can pause before anything is saved.
+Used to add the recording listener to tabs that were already open when the user pressed Start, and to check a page for sensitive content (such as an email inbox) so recording can pause before anything is saved.
 
 storage:
 Used to save the user's settings and recorded sessions on the device until they upload, including while offline.
@@ -96,7 +96,7 @@ Users record tasks on whatever sites the task needs, which cannot be known in ad
 
 **Data collected** (tick these):
 - Personally identifiable information (screenshots can show a name or similar details that the masking does not catch)
-- Authentication information (sign-in pages pause recording, but disclose to be safe)
+- Authentication information (sign-in fields are blacked out, but disclose to be safe)
 - Web history (pages visited during a recording)
 - User activity (clicks, mouse position, scrolls, typing)
 - Website content (screenshots and visible page text)

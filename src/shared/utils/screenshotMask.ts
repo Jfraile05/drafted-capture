@@ -29,6 +29,21 @@ export function toImageRects(
   return out;
 }
 
+/** True when two scans found the same regions in the same places, within a pixel. */
+export function sameRects(a: Rect[], b: Rect[]): boolean {
+  const near = (p: number, q: number) => Math.abs(p - q) <= 1;
+  return (
+    a.length === b.length &&
+    a.every(
+      (r, i) =>
+        near(r.x, b[i].x) &&
+        near(r.y, b[i].y) &&
+        near(r.width, b[i].width) &&
+        near(r.height, b[i].height),
+    )
+  );
+}
+
 /** Paint solid boxes over `rects` (CSS pixels, relative to a viewport that is
  *  `viewportWidth` CSS pixels wide). Throws if the image cannot be edited, so
  *  the caller can drop the screenshot instead of storing it unmasked. */
