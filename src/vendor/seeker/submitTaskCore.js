@@ -6,6 +6,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { doc, getDoc, getDocFromServer, increment, runTransaction } from 'firebase/firestore';
+import { consentSnapshot as buildConsentSnapshot } from '../../shared/dataConsent';
 import { ensureAccountDocument } from './lib/accountSelfHeal';
 import { issueEarnedCertificates } from './lib/certificates/issuance';
 import { auth, db, getMetadata, ref, storage, uploadBytes } from './lib/firebase';
@@ -278,14 +279,9 @@ export async function submitTaskCore(taskType, taskData, behavioralData, submiss
     // record carries proof of what the annotator agreed to. Records
     // submitted before consent decision land with granted=null and
     // are excluded from any commercial release.
-    const consentSnapshot = {
-      version: CONSENT_VERSION,
-      granted:
-        typeof accountData.data_commercialization_consent === 'boolean'
-          ? accountData.data_commercialization_consent
-          : null,
-      accepted_at: accountData.data_commercialization_consented_at || null,
-    };
+    // Extension only: the Sidekick answer (asked in the popup) wins over the
+    // Tasks Hub one, which Sidekick contributors never see. See dataConsent.ts.
+    const consentSnapshot = buildConsentSnapshot(accountData, CONSENT_VERSION);
 
     // --- 3. Compute quality score ---
     const qualityScore = computeQualityScore(taskType, taskData, behavioralData);
