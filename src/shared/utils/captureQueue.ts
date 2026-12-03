@@ -21,7 +21,7 @@ import { getOwnTerms } from '../storage/ownTerms';
 import type { ScreenshotRef } from '../types';
 import { sha256 } from './crypto';
 import { getImageDimensions } from './screenshot';
-import { type Rect, maskScreenshotBlob } from './screenshotMask';
+import { type Rect, maskScreenshotBlob, sameRects } from './screenshotMask';
 
 let lastCaptureAt = 0;
 let inFlight: Promise<ScreenshotRef | null> | null = null;
@@ -110,6 +110,12 @@ export async function captureVisible(opts: CaptureOpts): Promise<ScreenshotRef |
       lastCaptureAt = Date.now();
 
       if (!dataUrl || !(await matchesTarget(opts))) return null;
+      // Ask again: if a masked element moved meanwhile (a dialog sliding in, smooth
+      // scrolling), the boxes may miss it, so the frame is dropped.
+      if (regions) {
+        const after = await getSensitiveRegions(opts.tabId as number);
+        if (!after || !sameRects(regions.rects, after.rects)) return null;
+      }
 
       let blob = await (await fetch(dataUrl)).blob();
       if (regions) blob = await maskScreenshotBlob(blob, regions.rects, regions.viewportWidth);

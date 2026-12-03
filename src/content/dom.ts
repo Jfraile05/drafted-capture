@@ -4,7 +4,10 @@ import { buildCSSSelector, buildXPath } from '../shared/utils/selector';
 const SENSITIVE_AUTOCOMPLETE =
   /(^|\s)(cc-[a-z-]+|one-time-code|current-password|new-password|tel(-[a-z-]+)?|email|street-address|address-line\d|postal-code|bday(-[a-z]+)?|name|given-name|family-name|additional-name|address-level\d)(\s|$)/i;
 const SENSITIVE_NAME =
-  /passw|pwd|card.?(num|no)|cvv|cvc|security.?code|ssn|social.?sec|passport|routing|account.?(num|no)|\bdob\b|birth|tax.?id|(first|last|full|legal|middle|given|family|sur).?name|(^|\s)name(\s|$)|address|street|zip.?code|postal/i;
+  /passw|pwd|card.?(num|no)|cvv|cvc|security.?code|ssn|social.?sec|passport|routing|account.?(num|no)|\bdob\b|birth|tax.?id|(first|last|full|legal|middle|given|family|sur).?name|(^|\s)name(\s|$)|address|street|zip.?code|postal|e.?mail/i;
+// Any label that mentions email ("E-mail", "Email or phone"): sign-in and
+// newsletter boxes are often plain text inputs.
+const EMAIL_LABEL = /\be-?mail\b/i;
 // A field whose whole visible label is a personal detail, for pages that give
 // fields random names and ids.
 const SENSITIVE_LABEL =
@@ -27,12 +30,13 @@ export function isSensitiveField(
   return labels.some(
     (text) =>
       !!text &&
-      SENSITIVE_LABEL.test(
-        text
-          .replace(/\s+/g, ' ')
-          .trim()
-          .replace(/[\s:*]+$/, ''),
-      ),
+      (EMAIL_LABEL.test(text) ||
+        SENSITIVE_LABEL.test(
+          text
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/[\s:*]+$/, ''),
+        )),
   );
 }
 

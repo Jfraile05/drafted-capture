@@ -61,10 +61,14 @@ export function findSensitiveRegions(
   const scanDocument = (doc: Document, box: Box, depth: number): boolean => {
     for (const el of Array.from(doc.querySelectorAll('input, textarea'))) {
       const field = el as HTMLInputElement | HTMLTextAreaElement;
-      if (!field.value) continue;
+      // Chrome's autofill preview draws saved details in the box while .value
+      // stays empty, and anything autofilled is the student's own data.
+      const autofilled = field.matches(':-webkit-autofill');
+      if (!field.value && !autofilled) continue;
       // tagName, not instanceof: elements in a frame belong to that frame's window.
       const type = field.tagName === 'INPUT' ? (field as HTMLInputElement).type : 'textarea';
       if (
+        autofilled ||
         maskAllInputs ||
         isSensitiveField(field, type) ||
         findSensitiveSpans(field.value, own).length > 0

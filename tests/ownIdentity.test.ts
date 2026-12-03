@@ -50,6 +50,14 @@ describe('own name and email', () => {
     assert.equal(redactText('Thanks Ana-María', p), 'Thanks [name]');
   });
 
+  it('ignores accents in either direction, composed or not', () => {
+    assert.equal(redactText('Victor Testperson | LinkedIn', ownPattern(['Víctor'])), '[name] Testperson | LinkedIn');
+    assert.equal(redactText('Hola Víctor', ownPattern(['Victor'])), 'Hola [name]');
+    assert.equal(redactText('Hola VÍCTOR', ownPattern(['Victor'])), 'Hola [name]');
+    assert.equal(redactText('linkedin.com/in/victor-x-1a2b', ownPattern(['Víctor'])), 'linkedin.com/in/[name]-x-1a2b');
+    assert.equal(redactText('Victoria', ownPattern(['Víctor'])), 'Victoria');
+  });
+
   it('gives screenshot spans for the name', () => {
     const text = 'Advisor: Jordan Testperson';
     const spans = findSensitiveSpans(text, jordan);

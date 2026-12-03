@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { findSensitiveSpans } from '../src/shared/utils/redact';
-import { toImageRects } from '../src/shared/utils/screenshotMask';
+import { sameRects, toImageRects } from '../src/shared/utils/screenshotMask';
 
 describe('findSensitiveSpans', () => {
   it('returns the position of an email inside a sentence', () => {
@@ -42,5 +42,17 @@ describe('toImageRects', () => {
 
   it('drops rects that fall outside the image', () => {
     assert.deepEqual(toImageRects([{ x: 500, y: 500, width: 10, height: 10 }], 1, 100, 100, 0), []);
+  });
+});
+
+describe('sameRects', () => {
+  const box = { x: 10, y: 20, width: 100, height: 30 };
+  it('accepts the same regions with sub-pixel jitter', () => {
+    assert.ok(sameRects([box], [{ ...box, x: 10.6 }]));
+  });
+
+  it('rejects a region that moved or a region that appeared', () => {
+    assert.ok(!sameRects([box], [{ ...box, x: 40 }]));
+    assert.ok(!sameRects([box], [box, box]));
   });
 });

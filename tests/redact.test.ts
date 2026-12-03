@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { Step } from '../src/shared/types';
-import { redactStep, redactText, redactUrl } from '../src/shared/utils/redact';
+import { ownPattern, redactStep, redactText, redactTypedRuns, redactUrl } from '../src/shared/utils/redact';
 
 describe('redactText', () => {
   it('redacts emails', () => {
@@ -45,6 +45,10 @@ describe('redactUrl', () => {
 
   it('redacts emails inside the url', () => {
     assert.equal(redactUrl('https://x.com/u?who=a@b.com'), 'https://x.com/u?who=[email]');
+  });
+
+  it('redacts CAS login tickets', () => {
+    assert.equal(redactUrl('https://x.edu/app?ticket=ST-123-abc'), 'https://x.edu/app?ticket=[redacted]');
   });
 
   it('returns non-url input unchanged', () => {
@@ -123,6 +127,14 @@ describe('redactStep', () => {
     assert.equal(s.origin.title, 'Hi [email]');
   });
 
+  it('redacts tokens in a title that is still the URL', () => {
+    const s = step({
+      origin: { tab_id: 1, frame_id: 0, url: 'https://x.com/', title: 'idp.x.com/sso?SAMLRequest=a&Signature=abc' },
+    });
+    redactStep(s, opts);
+    assert.equal(s.origin.title, 'idp.x.com/sso?SAMLRequest=a&Signature=[redacted]');
+  });
+
   it('redacts urls on navigate actions', () => {
     const s = step({ action: { type: 'navigate', url: 'https://x.com/?code=1' } });
     redactStep(s, opts);
@@ -147,5 +159,42 @@ describe('redactStep', () => {
     redactStep(s, opts);
     assert.deepEqual(s.action, { type: 'click', coordinate: [1, 2] });
     assert.equal(s.dom?.text, 'Save');
+  });
+});
+
+describe('redactTypedRuns', () => {
+  const field = (selector: string, value: string) => ({ ...baseDom, selector, input_value: value });
+  const typed = (selector: string, text: string, value: string) =>
+    step({ action: { type: 'type', text }, dom: field(selector, value) });
+  const key = (selector: string, k: string, value: string) =>
+    step({ action: { type: 'key', key: k }, dom: field(selector, value) });
+
+  it('hides an email typed in chunks around alt+@', () => {
+    const steps = [
+      typed('#user', 'jane.doe', 'jane.doe'),
+      key('#user', 'alt+@', 'jane.doe@'),
+      step({ action: { type: 'wait' } }),
+      typed('#user', 'corp.com', '[email]'),
+      typed('#search', 'shoes', 'shoes'),
+    ];
+    redactTypedRuns(steps);
+    assert.deepEqual(steps.map((s) => s.action.text), ['[redacted]', undefined, undefined, '[redacted]', 'shoes']);
+    assert.equal(steps[0].dom?.input_value, '[redacted]');
+    assert.equal(steps[4].dom?.input_value, 'shoes');
+  });
+
+  it('hides a name typed with a typo fix, in a field with no value', () => {
+    const own = ownPattern(['Jordan']);
+    const body = (s: Step) => ({ ...s, dom: { ...s.dom!, tag: 'div', input_value: null } });
+    const steps = [typed('#body', 'Hi Jorf', ''), key('#body', 'Backspace', ''), typed('#body', 'dan', '')].map(body);
+    redactTypedRuns(steps, own);
+    assert.equal(steps[0].action.text, '[redacted]');
+    assert.equal(steps[2].action.text, '[redacted]');
+  });
+
+  it('leaves ordinary typing alone', () => {
+    const steps = [typed('#q', 'cheap ', 'cheap '), typed('#q', 'flights', 'cheap flights')];
+    redactTypedRuns(steps);
+    assert.deepEqual(steps.map((s) => s.action.text), ['cheap ', 'flights']);
   });
 });
