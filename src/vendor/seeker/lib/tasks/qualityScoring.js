@@ -100,8 +100,11 @@ export function computeComputerUseQuality(taskData, behavioralData) {
   const steps = trajectory.steps || [];
 
   // 1. Task completion (30%)
+  // Sidekick sends 'unverified' when a session had no goal to check against.
+  // It scores in the middle, like 'impossible': not reached, but not missed.
+  // The platform copy has no such case because the browser lab never sends it.
   if (completion.status === 'completed') score += 30;
-  else if (completion.status === 'impossible') score += 15;
+  else if (completion.status === 'impossible' || completion.status === 'unverified') score += 15;
   else score += 3;
 
   // 2. Trajectory action diversity (25%) — labs want varied action types

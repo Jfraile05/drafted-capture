@@ -9,6 +9,7 @@ import {
 } from '../src/shared/goals';
 import { checkOutcome, completionStatus } from '../src/shared/outcomes';
 import type { Action, Step } from '../src/shared/types';
+import { computeComputerUseQuality } from '../src/vendor/seeker/lib/tasks/qualityScoring';
 
 let clock = 0;
 function step(index: number, url: string, action: Action, extra: Partial<Step> = {}): Step {
@@ -219,5 +220,15 @@ describe('activity and the export gate', () => {
       ).reasons,
       ['outcome_not_reached'],
     );
+  });
+});
+
+describe('upload quality score', () => {
+  const score = (status: string) =>
+    computeComputerUseQuality({ completion: { status }, trajectory: {} }, {});
+  it('gives a reached goal full marks, no goal the middle, a missed goal the least', () => {
+    assert.equal(score('completed') - score('incomplete'), 27);
+    assert.equal(score('unverified') - score('incomplete'), 12);
+    assert.equal(score('unverified'), score('impossible'));
   });
 });
