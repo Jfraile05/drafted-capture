@@ -177,6 +177,23 @@ describe('workflow start enforcement', () => {
     assert.deepEqual(__sessions.get(id)?.metadata, live.metadata);
   });
 
+  it('stores the goal picked before recording, from the goal list, as the intent', async () => {
+    const live = await startCapture(undefined, 'productivity', false, { id: 'xl-001' });
+    assert.equal(live.metadata.goal?.id, 'xl-001');
+    assert.equal(live.metadata.goal?.app, 'excel');
+    assert.equal(live.metadata.goal?.category, 'productivity');
+    assert.equal(live.intent, live.metadata.goal?.text);
+    const id = await stopCapture();
+    assert.deepEqual(__sessions.get(id ?? '')?.metadata.goal, live.metadata.goal);
+  });
+
+  it('ignores a goal id that is not on the list for that workflow', async () => {
+    const live = await startCapture(undefined, 'flight-booking', false, { id: 'xl-001' });
+    assert.equal(live.metadata.goal, undefined);
+    assert.equal(live.intent, 'Flight Booking');
+    await stopCapture();
+  });
+
   it('rechecks current access when restarting with a remembered workflow', async (t) => {
     await startCapture(undefined, 'online-shopping');
     await stopCapture();

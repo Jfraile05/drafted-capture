@@ -5,7 +5,8 @@ export function submissionLabelFields(session: Session) {
   return {
     instruction:
       first?.label.trim() || session.intent?.trim() || 'Ambient browser capture (unlabeled)',
-    category: first?.category ?? null,
+    // A goal's workflow category (flight_booking, shopping, productivity) wins.
+    category: session.metadata?.goal?.category ?? first?.category ?? null,
     summary: first?.notes.trim() || '',
   };
 }

@@ -19,6 +19,7 @@ import {
   MAX_SESSION_MS,
   STORAGE_KEYS,
 } from '../shared/constants';
+import { sessionGoal } from '../shared/goals';
 import { earningsClock } from '../shared/liveEarnings';
 import { clearSteps, getSession, getSteps, putSession } from '../shared/storage/db';
 import {
@@ -182,6 +183,7 @@ export async function startCapture(
   intent?: string,
   workflowId?: string,
   annotationOptIn = false,
+  goalChoice?: { id: string } | { text: string },
 ): Promise<LiveSession> {
   await stopInFlight;
   const settings = await getSettings();
@@ -190,6 +192,7 @@ export async function startCapture(
   const selectedId = workflowId ?? (await selectedWorkflow(access.uid));
   const workflow = access.workflows.find((item) => item.id === selectedId);
   if (!workflow) throw new Error('Choose a workflow assigned to you before starting a task.');
+  const goal = goalChoice ? sessionGoal(workflow.id, goalChoice) : null;
   const [environment] = await Promise.all([snapshotEnvironment(), refreshOwnTerms()]);
   const metadata: SessionMetadata = {
     extension_version: EXTENSION_VERSION,
@@ -198,6 +201,7 @@ export async function startCapture(
     created_at: new Date().toISOString(),
     owner_uid: access.uid,
     workflow: workflowSnapshot(workflow, annotationOptIn),
+    ...(goal ? { goal } : {}),
   };
 
   const live: LiveSession = {
@@ -205,7 +209,7 @@ export async function startCapture(
     state: 'capturing',
     started_at: Date.now(),
     last_activity_at: Date.now(),
-    intent: intent?.trim() || workflow.name,
+    intent: goal?.text || intent?.trim() || workflow.name,
     step_count: 0,
     recent: [],
     environment,

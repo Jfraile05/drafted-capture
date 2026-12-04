@@ -239,6 +239,32 @@ describe('automatic upload transport', () => {
     assert.deepEqual(saved.capture_earnings_estimate, earningsForSession(captured));
   });
 
+  it('writes the goal, a verified completion status, activity and the export gate', async () => {
+    const captured = session();
+    captured.metadata.goal = { id: 'sh-001', text: 'Add headphones to the cart', category: 'shopping', app: null };
+    captured.steps[0].origin = { tab_id: 1, frame_id: 0, title: 'Cart', url: 'https://www.amazon.com/cart' };
+    const result = await submitSessionToDrafted(captured);
+    const saved = backend.records.get(`credential_tasks/${result.taskId}`);
+    assert.equal(saved.instruction.instruction_id, 'sh-001');
+    assert.equal(saved.instruction.category, 'shopping');
+    assert.equal(saved.instruction.app, null);
+    assert.equal(saved.completion.status, 'completed');
+    assert.deepEqual(saved.completion.outcome, { status: 'reached', signal: 'cart_or_checkout_page', step_index: 0 });
+    assert.equal(saved.trajectory.real_action_count, 1);
+    assert.equal(typeof saved.trajectory.idle_share, 'number');
+    // One click in four seconds is far too little to export.
+    assert.deepEqual(saved.export_gate, { passed: false, reasons: ['too_few_actions', 'too_short'] });
+  });
+
+  it('marks a session with no goal unverified and never exportable', async () => {
+    const result = await submitSessionToDrafted(session());
+    const saved = backend.records.get(`credential_tasks/${result.taskId}`);
+    assert.equal(saved.completion.status, 'unverified');
+    assert.equal(saved.completion.outcome, null);
+    assert.equal(saved.instruction.instruction_id, null);
+    assert.ok(saved.export_gate.reasons.includes('no_goal'));
+  });
+
   it('writes the same paused-time and earnings estimate the dashboard sums', async () => {
     const captured = session();
     captured.metadata.workflow = { ...WORKFLOWS[0], hourly_rate_cents: 250 };

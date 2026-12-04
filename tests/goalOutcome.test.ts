@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { EXPORT_GATE, activitySummary, exportGate, idleTime } from '../src/shared/activity';
+import {
+  type SessionGoal,
+  goalsForWorkflow,
+  sessionGoal,
+  workflowInDemand,
+} from '../src/shared/goals';
+import { checkOutcome, completionStatus } from '../src/shared/outcomes';
+import type { Action, Step } from '../src/shared/types';
+
+let clock = 0;
+function step(index: number, url: string, action: Action, extra: Partial<Step> = {}): Step {
+  clock += 1000;
+  return {
+    index,
+    timestamp: clock,
+    duration_to_next: null,
+    action,
+    screenshot: null,
+    dom: null,
+    origin: { tab_id: 1, frame_id: 0, url, title: '' },
+    annotation: null,
+    ...extra,
+  };
+}
+const click = (text: string) => ({
+  dom: {
+    selector: 'button',
+    xpath: '',
+    tag: 'button',
+    text,
+    aria_role: 'button',
+    aria_label: null,
+    rect: { x: 0, y: 0, width: 10, height: 10 },
+    visible: true,
+    interactive: true,
+    input_type: null,
+    input_value: null,
+  },
+});
+const goal = (category: SessionGoal['category'], app: SessionGoal['app'] = null): SessionGoal => ({
+  id: 'g',
+  text: 'goal',
+  category,
+  app,
+});
+
+describe('goal bank', () => {
+  it('lists in-demand goals first and marks the workflow', () => {
+    const productivity = goalsForWorkflow('productivity');
+    assert.ok(productivity.length > 0);
+    const firstPlain = productivity.findIndex((g) => !g.in_demand);
+    assert.ok(productivity.slice(0, firstPlain).every((g) => g.in_demand && g.app));
+    assert.equal(workflowInDemand('productivity'), true);
+    assert.equal(workflowInDemand('flight-booking'), false);
+    assert.deepEqual(goalsForWorkflow('unknown-workflow'), []);
+  });
+
+  it("stores a listed goal with its category and app, or the person's own words", () => {
+    assert.deepEqual(sessionGoal('productivity', { id: 'xl-001' }), {
+      id: 'xl-001',
+      text: goalsForWorkflow('productivity').find((g) => g.id === 'xl-001')?.text,
+      category: 'productivity',
+      app: 'excel',
+    });
+    assert.deepEqual(sessionGoal('flight-booking', { text: '  Book LAX to JFK  ' }), {
+      id: null,
+      text: 'Book LAX to JFK',
+      category: 'flight_booking',
+      app: null,
+    });
+    assert.equal(sessionGoal('productivity', { id: 'not-a-goal' }), null);
+    assert.equal(sessionGoal('productivity', { text: '   ' }), null);
+  });
+});
+
+describe('outcome checks', () => {
+  it('needs a goal', () => {
+    assert.equal(checkOutcome(null, []), null);
+    assert.equal(completionStatus(null), 'unverified');
+  });
+
+  it('flight booking: reaching the review page counts, search results do not', () => {
+    const search = step(0, 'https://www.delta.com/flight-search/search-results?from=JFK', {
+      type: 'navigate',
+    });
+    assert.equal(checkOutcome(goal('flight_booking'), [search])?.status, 'not_reached');
+    const review = step(1, 'https://www.delta.com/checkout/review-trip', { type: 'navigate' });
+    assert.deepEqual(checkOutcome(goal('flight_booking'), [search, review]), {
+      status: 'reached',
+      signal: 'flight_review_page',
+      step_index: 1,
+    });
+    // A review path on a site that is not an airline is not a flight outcome.
+    const other = step(2, 'https://example.com/review', { type: 'navigate' });
+    assert.equal(checkOutcome(goal('flight_booking'), [other])?.status, 'not_reached');
+  });
+
+  it('shopping: add to cart or the cart page counts, a product page does not', () => {
+    const product = step(0, 'https://www.amazon.com/dp/B000', { type: 'navigate' });
+    assert.equal(checkOutcome(goal('shopping'), [product])?.status, 'not_reached');
+    const add = step(1, 'https://www.amazon.com/dp/B000', { type: 'click' }, click('Add to Cart'));
+    assert.equal(checkOutcome(goal('shopping'), [product, add])?.signal, 'added_to_cart');
+    const cart = step(2, 'https://www.target.com/cart', { type: 'navigate' });
+    assert.equal(checkOutcome(goal('shopping'), [product, cart])?.signal, 'cart_or_checkout_page');
+    // "cartoons" is not a cart.
+    const lookalike = step(3, 'https://example.com/cartoons', { type: 'navigate' });
+    assert.equal(checkOutcome(goal('shopping'), [lookalike])?.status, 'not_reached');
+  });
+
+  it('productivity: a save shortcut or button counts', () => {
+    const save = step(0, 'https://www.notion.so/page', { type: 'key', key: 'meta+s' });
+    assert.equal(checkOutcome(goal('productivity'), [save])?.signal, 'save_shortcut');
+    const send = step(1, 'https://example.com/compose', { type: 'click' }, click('Send'));
+    assert.equal(checkOutcome(goal('productivity'), [send])?.signal, 'save_or_send_click');
+  });
+
+  it('Excel goals need three edits in Excel for the web, not in another editor', () => {
+    const excel = 'https://excel.cloud.microsoft/open/onedrive/?docId=1';
+    const edits = [0, 1, 2].map((i) => step(i, excel, { type: 'type', text: 'x' }));
+    assert.equal(
+      checkOutcome(goal('productivity', 'excel'), edits.slice(0, 2))?.status,
+      'not_reached',
+    );
+    assert.deepEqual(checkOutcome(goal('productivity', 'excel'), edits), {
+      status: 'reached',
+      signal: 'excel_edits_saved',
+      step_index: 2,
+    });
+    const sheets = [0, 1, 2].map((i) =>
+      step(i, 'https://docs.google.com/spreadsheets/d/1', { type: 'type', text: 'x' }),
+    );
+    assert.equal(checkOutcome(goal('productivity', 'excel'), sheets)?.status, 'not_reached');
+    const deck = [0, 1, 2].map((i) =>
+      step(i, 'https://contoso.sharepoint.com/:p:/r/deck.pptx', { type: 'key', key: 'Enter' }),
+    );
+    assert.equal(
+      checkOutcome(goal('productivity', 'powerpoint'), deck)?.signal,
+      'powerpoint_edits_saved',
+    );
+  });
+
+  it('picks the earliest signal', () => {
+    const cart = step(5, 'https://www.amazon.com/cart', { type: 'navigate' });
+    const add = step(
+      3,
+      'https://www.amazon.com/dp/B000',
+      { type: 'click' },
+      click('Add to basket'),
+    );
+    assert.equal(checkOutcome(goal('shopping'), [add, cart])?.step_index, 3);
+    assert.equal(completionStatus({ status: 'reached', signal: 'x', step_index: 3 }), 'completed');
+    assert.equal(
+      completionStatus({ status: 'not_reached', signal: null, step_index: null }),
+      'incomplete',
+    );
+  });
+});
+
+describe('activity and the export gate', () => {
+  const at = (timestamp: number, type: Action['type']) => ({
+    timestamp,
+    action: { type } as Action,
+  });
+
+  it('counts long stretches of timer screenshots between actions as idle', () => {
+    const steps = [at(0, 'click')];
+    for (let t = 2000; t <= 180_000; t += 2000) steps.push(at(t, 'screenshot'));
+    steps.push(at(182_000, 'click'), at(184_000, 'type'));
+    const { recordedMs, idleMs } = idleTime(steps);
+    assert.equal(recordedMs, 184_000);
+    assert.equal(idleMs, 182_000);
+    assert.equal(activitySummary(steps, 184_000).idle_share, 0.99);
+  });
+
+  it('leaves out a pause, a gap with no step at all', () => {
+    const before = Array.from({ length: 10 }, (_, i) => at(i * 1000, i % 2 ? 'type' : 'click'));
+    const after = before.map((s) => ({ ...s, timestamp: s.timestamp + 500_000 }));
+    assert.deepEqual(idleTime([...before, ...after]), { recordedMs: 18_000, idleMs: 0 });
+  });
+
+  it('a steady session is not idle and passes the gate', () => {
+    const steps = Array.from({ length: 60 }, (_, i) => at(i * 3000, i % 2 ? 'click' : 'scroll'));
+    const activeMs = 180_000;
+    const activity = activitySummary(steps, activeMs);
+    assert.equal(activity.idle_share, 0);
+    assert.equal(activity.real_action_count, 60);
+    assert.equal(activity.real_actions_per_active_min, 20);
+    assert.equal(activity.active_non_idle_ms, activeMs);
+    const reached = { status: 'reached' as const, signal: 'added_to_cart', step_index: 4 };
+    assert.deepEqual(exportGate(goal('shopping'), reached, activity, activeMs), {
+      passed: true,
+      reasons: [],
+    });
+  });
+
+  it('names every reason a session fails', () => {
+    const activity = {
+      idle_share: 0.5,
+      real_action_count: 3,
+      real_actions_per_active_min: 1,
+      active_non_idle_ms: 0,
+    };
+    assert.deepEqual(exportGate(null, null, activity, 30_000).reasons, [
+      'no_goal',
+      'idle_share_too_high',
+      'too_few_actions',
+      'too_short',
+    ]);
+    const missed = { status: 'not_reached' as const, signal: null, step_index: null };
+    assert.deepEqual(
+      exportGate(
+        goal('shopping'),
+        missed,
+        { ...activity, idle_share: 0.1, real_action_count: 50 },
+        EXPORT_GATE.minActiveMs,
+      ).reasons,
+      ['outcome_not_reached'],
+    );
+  });
+});

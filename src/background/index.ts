@@ -133,12 +133,23 @@ async function handleMessage(
 
     case 'START_CAPTURE': {
       const payload = msg.payload as
-        | { intent?: string; workflow_id?: string; annotation_opt_in?: boolean }
+        | {
+            intent?: string;
+            workflow_id?: string;
+            annotation_opt_in?: boolean;
+            goal_id?: string;
+            goal_text?: string;
+          }
         | undefined;
       const started = await startCapture(
         payload?.intent,
         payload?.workflow_id,
         payload?.annotation_opt_in === true,
+        typeof payload?.goal_id === 'string'
+          ? { id: payload.goal_id }
+          : typeof payload?.goal_text === 'string'
+            ? { text: payload.goal_text }
+            : undefined,
       );
       void clearStartPrompt();
       return started;

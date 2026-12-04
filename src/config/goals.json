@@ -1,0 +1,75 @@
+{
+  "_note": "PLACEHOLDER goal bank until Rodrigo's lands. Goals are grouped by workflow id. app marks Excel and PowerPoint goals, in_demand shows the In demand tag (no pay change).",
+  "flight-booking": [
+    {
+      "id": "fb-001",
+      "text": "Find the cheapest nonstop round trip from New York to Los Angeles next month and go as far as the review page before payment."
+    },
+    {
+      "id": "fb-002",
+      "text": "Pick a one-way flight from Chicago to Miami next Friday that lands before 6 pm, choose a seat if offered, and stop at the passenger details page."
+    },
+    {
+      "id": "fb-003",
+      "text": "Compare economy and premium fares for a weekend trip from Boston to Washington, choose the better value, and reach the trip review page."
+    },
+    {
+      "id": "fb-004",
+      "text": "Search for a round trip from Madrid to London in two weeks with one checked bag included, and continue to the checkout page without paying."
+    }
+  ],
+  "online-shopping": [
+    {
+      "id": "sh-001",
+      "text": "Find wireless noise-cancelling headphones under $200 with at least 4 stars and add the best-reviewed pair to your cart."
+    },
+    {
+      "id": "sh-002",
+      "text": "Add a USB-C laptop charger compatible with a 13-inch MacBook to your cart, then open the cart and check the total."
+    },
+    {
+      "id": "sh-003",
+      "text": "Build a cart with a desk lamp, an extension cord and a notebook, keeping the total under $60, and go to checkout without paying."
+    },
+    {
+      "id": "sh-004",
+      "text": "Compare two running shoes in your size, add the one with free returns to your cart, and stop at the checkout page."
+    }
+  ],
+  "productivity": [
+    {
+      "id": "xl-001",
+      "app": "excel",
+      "in_demand": true,
+      "text": "In Excel for the web, make a monthly budget with five expenses, add a Total row with a SUM formula, and format the amounts as currency."
+    },
+    {
+      "id": "xl-002",
+      "app": "excel",
+      "in_demand": true,
+      "text": "In Excel for the web, enter 12 months of sales for two products, insert a line chart comparing them, and give it a title and axis labels."
+    },
+    {
+      "id": "xl-003",
+      "app": "excel",
+      "in_demand": true,
+      "text": "In Excel for the web, list 10 inventory items with quantity and unit price, add a Value column, sort by value, and freeze the header row."
+    },
+    {
+      "id": "pp-001",
+      "app": "powerpoint",
+      "in_demand": true,
+      "text": "In PowerPoint for the web, make a 3-slide deck about your university: a title slide, three reasons to study there, and a closing slide. Apply a design theme."
+    },
+    {
+      "id": "pp-002",
+      "app": "powerpoint",
+      "in_demand": true,
+      "text": "In PowerPoint for the web, add a slide with a column chart of quarterly revenue (Q1 120, Q2 150, Q3 135, Q4 180) with a title and data labels."
+    },
+    {
+      "id": "dc-001",
+      "text": "In Google Docs, write a one-page meeting summary with a heading, three bullet points of decisions, and a table of action items with owners."
+    }
+  ]
+}

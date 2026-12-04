@@ -22,8 +22,10 @@ import {
   // @ts-expect-error - vendored JS module, no types
 } from '../vendor/seeker/submitTaskCore.js';
 import { activeOffset } from './activeTime';
+import { activitySummary, exportGate } from './activity';
 import { earningsForSession } from './earnings';
 import { buildEnrichment } from './enrichment';
+import { checkOutcome, completionStatus } from './outcomes';
 import { getRecording, getScreenshot } from './storage/db';
 import { patchStepThoughts, submissionLabelFields } from './submissionLabels';
 import { isPermissionDenied } from './submitErrors';
@@ -172,14 +174,20 @@ async function buildTaskData(
 
   const env = session.environment;
   const earnings = earningsForSession(session);
+  // Goal, verified outcome and activity: what decides whether a session can be exported.
+  const goal = session.metadata.goal ?? null;
+  const outcome = checkOutcome(goal, session.steps);
+  const activeMs = activeOffset(session.started_at, session.pauses, session.ended_at);
+  const activity = activitySummary(session.steps, activeMs);
 
   return {
     instruction: {
       text: labels.instruction,
       category: labels.category,
       difficulty: null,
-      instruction_id: null,
+      instruction_id: goal?.id ?? null,
       expected_outcome: null,
+      app: goal?.app ?? null,
     },
     trajectory: {
       steps,
@@ -187,16 +195,19 @@ async function buildTaskData(
       total_frames_captured: steps.length,
       // Time per site over every step, so the dashboard need not read them all.
       domain_ms: domainTimes(steps),
-      total_duration_ms: activeOffset(session.started_at, session.pauses, session.ended_at),
+      total_duration_ms: activeMs,
       urls_visited: urlsVisited,
       recording_url: recordingUrl ?? null,
       recording_size_bytes: 0,
       data_format: 'screenshot_action_pairs_v2',
+      ...activity,
     },
     completion: {
-      status: 'completed',
+      status: completionStatus(outcome),
       summary: labels.summary,
+      outcome,
     },
+    export_gate: exportGate(goal, outcome, activity, activeMs),
     environment: {
       os: env.os,
       browser: env.browser,

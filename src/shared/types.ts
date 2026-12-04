@@ -12,6 +12,7 @@
 
 // ── Actions ───────────────────────────────────────────────────────────────
 
+import type { SessionGoal } from './goals';
 import type { PrivacyGate } from './privacy';
 import type { SiteClassification } from './urlCategories';
 import type { WorkflowDefinition } from './workflows';
@@ -263,6 +264,8 @@ export interface SessionMetadata {
   owner_uid?: string;
   /** Rates and workflow identity fixed when this session started. */
   workflow?: WorkflowDefinition;
+  /** The goal picked before recording. Missing on sessions started without one. */
+  goal?: SessionGoal;
 }
 
 export interface CaptureStats {

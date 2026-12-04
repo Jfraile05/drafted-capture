@@ -118,6 +118,10 @@
         "domains": [
           "docs.google.com",
           "drive.google.com",
+          "excel.cloud.microsoft",
+          "powerpoint.cloud.microsoft",
+          "word.cloud.microsoft",
+          "officeapps.live.com",
           "calendar.google.com",
           "figma.com",
           "canva.com",

@@ -1,5 +1,6 @@
 import { Play } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
+import { type GoalOption, goalsForWorkflow, workflowInDemand } from '../shared/goals';
 import { sendMessage } from '../shared/hooks';
 import {
   type AvailableWorkflow,
@@ -9,6 +10,11 @@ import {
   workflowRateLabel,
 } from '../shared/workflows';
 
+/** A listed goal by id, or the person's own words. */
+export type GoalChoice = { id: string } | { text: string };
+
+const APP_LABEL = { excel: 'Excel', powerpoint: 'PowerPoint' } as const;
+
 export default function WorkflowPicker({
   uid,
   busy,
@@ -16,14 +22,24 @@ export default function WorkflowPicker({
 }: {
   uid: string;
   busy: boolean;
-  onStart: (workflowId: string, annotationOptIn: boolean) => void;
+  onStart: (workflowId: string, annotationOptIn: boolean, goal?: GoalChoice) => void;
 }) {
   const [workflows, setWorkflows] = useState<AvailableWorkflow[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
   const [annotationOptIn, setAnnotationOptIn] = useState(false);
+  const [goalId, setGoalId] = useState<string | null>(null);
+  const [ownGoal, setOwnGoal] = useState<string | null>(null);
   const selectedDefinition = workflows.find((workflow) => workflow.id === selected);
+  const goals = selected ? goalsForWorkflow(selected) : [];
+  // Practice sessions stay on the device, so they need no goal.
+  const needsGoal = !!selectedDefinition && !selectedDefinition.local_only;
+  const goal: GoalChoice | undefined = goalId
+    ? { id: goalId }
+    : ownGoal?.trim()
+      ? { text: ownGoal.trim() }
+      : undefined;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry requests a fresh server access check.
   useEffect(() => {
@@ -96,13 +112,22 @@ export default function WorkflowPicker({
                 onChange={() => {
                   setSelected(workflow.id);
                   setAnnotationOptIn(false);
+                  setGoalId(null);
+                  setOwnGoal(null);
                 }}
                 className="peer sr-only"
               />
               <span className="option">
                 <span className="option-radio" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">
-                  {workflow.name}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-text">
+                    {workflow.name}
+                  </span>
+                  {workflowInDemand(workflow.id) && (
+                    <span className="mt-0.5 block text-[11px] text-text-muted">
+                      <InDemandTag /> Excel and PowerPoint tasks
+                    </span>
+                  )}
                 </span>
                 <span className="shrink-0 text-right text-[13px] tabular-nums text-text-muted">
                   {workflowRateLabel(workflow.hourly_rate_cents)}
@@ -128,15 +153,105 @@ export default function WorkflowPicker({
           Annotation bonus (+{workflowRateLabel(selectedDefinition.annotation_rate_cents)})
         </label>
       )}
+      {status === 'ready' && needsGoal && (
+        <fieldset className="space-y-1.5" disabled={busy}>
+          <legend className="px-1 pb-1 text-xs font-semibold text-text">
+            Pick your goal before you start
+          </legend>
+          <div className="max-h-56 space-y-1.5 overflow-y-auto">
+            {goals.map((option) => (
+              <GoalRow
+                key={option.id}
+                option={option}
+                checked={goalId === option.id}
+                onChoose={() => {
+                  setGoalId(option.id);
+                  setOwnGoal(null);
+                }}
+              />
+            ))}
+            <label className="block cursor-pointer">
+              <input
+                type="radio"
+                name="goal"
+                checked={ownGoal !== null}
+                onChange={() => {
+                  setGoalId(null);
+                  setOwnGoal('');
+                }}
+                className="peer sr-only"
+              />
+              <span className="option min-h-0 py-2 text-xs text-text">
+                <span className="option-radio" aria-hidden="true" />
+                My own goal
+              </span>
+            </label>
+          </div>
+          {ownGoal !== null && (
+            <input
+              type="text"
+              value={ownGoal}
+              onChange={(event) => setOwnGoal(event.target.value)}
+              maxLength={300}
+              placeholder="What will you get done?"
+              aria-label="Your goal"
+              className="field w-full text-xs"
+            />
+          )}
+        </fieldset>
+      )}
       <button
         type="button"
-        onClick={() => selected && onStart(selected, annotationOptIn)}
-        disabled={busy || status !== 'ready' || !selected}
+        onClick={() => selected && onStart(selected, annotationOptIn, needsGoal ? goal : undefined)}
+        disabled={busy || status !== 'ready' || !selected || (needsGoal && !goal)}
         className="btn-primary btn-lg w-full"
       >
         <Play size={16} weight="fill" />
         {busy ? 'Starting...' : 'Start a task'}
       </button>
     </div>
+  );
+}
+
+function GoalRow({
+  option,
+  checked,
+  onChoose,
+}: {
+  option: GoalOption;
+  checked: boolean;
+  onChoose: () => void;
+}) {
+  return (
+    <label className="block cursor-pointer">
+      <input
+        type="radio"
+        name="goal"
+        value={option.id}
+        checked={checked}
+        onChange={onChoose}
+        className="peer sr-only"
+      />
+      <span className="option min-h-0 items-start py-2">
+        <span className="option-radio mt-0.5" aria-hidden="true" />
+        <span className="min-w-0 flex-1 text-xs leading-snug text-text">
+          {(option.in_demand || option.app) && (
+            <span className="mb-0.5 block text-[11px] text-text-muted">
+              {option.in_demand && <InDemandTag />} {option.app && APP_LABEL[option.app]}
+            </span>
+          )}
+          {option.text}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** Says a kind of task is wanted right now. It does not change pay. */
+function InDemandTag() {
+  return (
+    <span className="rounded-pill bg-green/15 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-green">
+      In demand
+    </span>
   );
 }

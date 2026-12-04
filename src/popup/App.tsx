@@ -27,7 +27,7 @@ import Guide from './Guide';
 import Login from './Login';
 import Onboarding from './Onboarding';
 import { PrivacyPrompt } from './PrivacyPrompt';
-import WorkflowPicker from './WorkflowPicker';
+import WorkflowPicker, { type GoalChoice } from './WorkflowPicker';
 
 export default function App() {
   const { session: liveSession, loaded: liveLoaded } = useLiveSessionState();
@@ -142,6 +142,7 @@ export default function App() {
     type: 'START_CAPTURE' | 'PAUSE_CAPTURE' | 'RESUME_CAPTURE' | 'STOP_CAPTURE',
     workflowId?: string,
     annotationOptIn = false,
+    goal?: GoalChoice,
   ) {
     if (!liveLoaded) return;
     if (
@@ -169,6 +170,8 @@ export default function App() {
         session_id: liveSession?.id,
         workflow_id: workflowId,
         annotation_opt_in: annotationOptIn,
+        ...(goal && 'id' in goal ? { goal_id: goal.id } : {}),
+        ...(goal && 'text' in goal ? { goal_text: goal.text } : {}),
       });
       if (type === 'STOP_CAPTURE') {
         if (!result?.sessionId)
@@ -371,7 +374,9 @@ export default function App() {
             key={user.uid}
             uid={user.uid}
             busy={!!controlBusy}
-            onStart={(id, annotationOptIn) => control('START_CAPTURE', id, annotationOptIn)}
+            onStart={(id, annotationOptIn, goal) =>
+              control('START_CAPTURE', id, annotationOptIn, goal)
+            }
           />
         ) : (
           <button

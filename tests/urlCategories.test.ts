@@ -49,6 +49,9 @@ describe('URL categories', () => {
     assert.equal(classifyUrl('https://outlook.office.com/').category, 'email');
     assert.equal(classifyUrl('https://outlook.cloud.microsoft/mail/inbox').category, 'email');
     assert.equal(classifyUrl('https://office.com/').category, 'productivity');
+    assert.equal(classifyUrl('https://excel.cloud.microsoft/open/onedrive/?docId=x').category, 'productivity');
+    assert.equal(classifyUrl('https://powerpoint.cloud.microsoft/').category, 'productivity');
+    assert.equal(classifyUrl('https://euc-excel.officeapps.live.com/x/_layouts/xlviewerinternal.aspx').category, 'productivity');
   });
 
   it('never treats a domain lookalike or a query containing a known URL as a match', () => {
