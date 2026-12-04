@@ -17,6 +17,8 @@ export interface GoalOption {
   id: string;
   text: string;
   app?: GoalApp;
+  /** Short name the Office board shows. The full text shows once the goal is picked. */
+  title?: string;
   /** Shows the In demand tag. Pay is unchanged. */
   in_demand?: boolean;
 }
@@ -25,6 +27,9 @@ const WORKFLOW_CATEGORY: Record<string, GoalCategory> = {
   'flight-booking': 'flight_booking',
   'online-shopping': 'shopping',
   productivity: 'productivity',
+  // Office goals keep the productivity category so they line up with the
+  // platform lab's Excel and PowerPoint tasks. app tells them apart.
+  office: 'productivity',
 };
 
 export function goalCategory(workflowId: string): GoalCategory | null {

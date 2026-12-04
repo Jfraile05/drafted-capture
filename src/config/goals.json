@@ -1,5 +1,5 @@
 {
-  "_note": "PLACEHOLDER goal bank until Rodrigo's lands. Goals are grouped by workflow id. app marks Excel and PowerPoint goals, in_demand shows the In demand tag (no pay change).",
+  "_note": "PLACEHOLDER goal bank until Rodrigo's lands. Goals are grouped by workflow id. app marks Excel and PowerPoint goals, title is the short name the Office board shows, in_demand shows the In demand tag (no pay change).",
   "flight-booking": [
     {
       "id": "fb-001",
@@ -38,68 +38,80 @@
   ],
   "productivity": [
     {
+      "id": "dc-001",
+      "text": "In Google Docs, write a one-page meeting summary with a heading, three bullet points of decisions, and a table of action items with owners."
+    }
+  ],
+  "office": [
+    {
       "id": "xl-001",
       "app": "excel",
       "in_demand": true,
+      "title": "Monthly budget",
       "text": "In Excel for the web, make a monthly budget with five expenses, add a Total row with a SUM formula, and format the amounts as currency."
     },
     {
       "id": "xl-002",
       "app": "excel",
       "in_demand": true,
+      "title": "Sales line chart",
       "text": "In Excel for the web, enter 12 months of sales for two products, insert a line chart comparing them, and give it a title and axis labels."
     },
     {
       "id": "xl-003",
       "app": "excel",
       "in_demand": true,
+      "title": "Inventory tracker",
       "text": "In Excel for the web, list 10 inventory items with quantity and unit price, add a Value column, sort by value, and freeze the header row."
     },
     {
       "id": "xl-004",
       "app": "excel",
       "in_demand": true,
+      "title": "Exam score report",
       "text": "In Excel for the web, enter exam scores for six students, add an Average row with the AVERAGE function, and highlight scores below 70 in red with conditional formatting."
     },
     {
       "id": "xl-005",
       "app": "excel",
       "in_demand": true,
+      "title": "Loan calculator",
       "text": "In Excel for the web, build a loan calculator for $20,000 at 6% a year over 5 years, and use the PMT function to show the monthly payment as a positive currency amount."
     },
     {
       "id": "xl-006",
       "app": "excel",
       "in_demand": true,
+      "title": "Order lookup",
       "text": "In Excel for the web, make a Prices sheet with 5 products and an Orders sheet with 6 orders, pull each price into Orders with XLOOKUP, and add a Line Total column."
     },
     {
       "id": "pp-001",
       "app": "powerpoint",
       "in_demand": true,
+      "title": "University deck",
       "text": "In PowerPoint for the web, make a 3-slide deck about your university: a title slide, three reasons to study there, and a closing slide. Apply a design theme."
     },
     {
       "id": "pp-002",
       "app": "powerpoint",
       "in_demand": true,
+      "title": "Revenue chart slide",
       "text": "In PowerPoint for the web, add a slide with a column chart of quarterly revenue (Q1 120, Q2 150, Q3 135, Q4 180) with a title and data labels."
     },
     {
       "id": "pp-003",
       "app": "powerpoint",
       "in_demand": true,
+      "title": "Project update deck",
       "text": "In PowerPoint for the web, make a 4-slide project update with an Agenda slide, a Timeline slide with a table of 3 milestones, and a Next steps slide. Turn on slide numbers except on the title slide."
     },
     {
       "id": "pp-004",
       "app": "powerpoint",
       "in_demand": true,
+      "title": "Startup pitch deck",
       "text": "In PowerPoint for the web, make a 5-slide pitch for a campus food delivery app (Problem, Solution, Market, Business model, Ask), with speaker notes on every slide and the Fade transition."
-    },
-    {
-      "id": "dc-001",
-      "text": "In Google Docs, write a one-page meeting summary with a heading, three bullet points of decisions, and a table of action items with owners."
     }
   ]
 }

@@ -7,7 +7,8 @@ import { DEMO, DEMO_WORKFLOWS } from './config';
 export function fixtureSessions(now: number): Session[] {
   const hosts = ['flights.localhost', 'shop.localhost', 'work.localhost'];
   const labels = ['Compare flights to Boston', 'Compare keyboard prices', 'Plan client onboarding'];
-  return DEMO_WORKFLOWS.map((workflow, n) => {
+  // Sample history covers the first three workflows only, one per test site.
+  return DEMO_WORKFLOWS.slice(0, hosts.length).map((workflow, n) => {
     const started = now - (3 - n) * 7200000;
     const url = `http://${hosts[n]}:${DEMO.port}/`;
     const steps: Step[] = [

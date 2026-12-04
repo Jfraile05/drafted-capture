@@ -1243,3 +1243,50 @@ details[open]::details-content {
     transition: none !important;
   }
 }
+
+/* Office mode: the popup's business look while the Office workflow is picked
+   or recording (App.tsx sets data-mode on <html>). A cobalt accent takes the
+   place of green in every setup. The default setup also gets a navy
+   atmosphere; other setups keep their own backgrounds and surfaces. */
+html[data-theme="dark"][data-mode="office"] {
+  --c-green: 120 165 255;
+  --c-green-ink: 170 199 255;
+  --accent: rgb(var(--c-green));
+  --accent-soft: rgb(var(--c-green) / 0.12);
+  --on-accent: #0a1733;
+}
+html[data-theme="light"][data-mode="office"] {
+  --c-green: 37 99 235;
+  --c-green-ink: 29 78 216;
+  --accent: rgb(var(--c-green));
+  --accent-soft: rgb(var(--c-green) / 0.1);
+  --on-accent: #fff;
+}
+html[data-theme="dark"][data-mode="office"]:not([data-setup]) {
+  --atmosphere: radial-gradient(70% 45% at 85% 0%, rgba(120, 165, 255, 0.14), transparent 70%),
+    radial-gradient(80% 55% at 0% 0%, #252b36, transparent 70%), #0b0d12;
+}
+html[data-theme="light"][data-mode="office"]:not([data-setup]) {
+  --atmosphere: radial-gradient(70% 45% at 85% 0%, rgba(37, 99, 235, 0.1), transparent 70%),
+    radial-gradient(80% 55% at 0% 0%, #ffffff, transparent 70%), #e7eaf0;
+}
+/* Office mode header: a faint spreadsheet grid under a cobalt wash. */
+.office-banner {
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgb(var(--c-green) / 0.16), transparent 65%),
+    repeating-linear-gradient(0deg, rgb(var(--c-ink) / 0.05) 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(90deg, rgb(var(--c-ink) / 0.05) 0 1px, transparent 1px 44px),
+    var(--surface);
+  box-shadow: var(--surface-shadow), inset 0 0 0 1px rgb(var(--c-green) / 0.24);
+}
+.office-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: rgb(var(--c-green-ink));
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px rgb(var(--c-green) / 0.28);
+}

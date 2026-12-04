@@ -31,4 +31,13 @@ export const DEMO_WORKFLOWS: AvailableWorkflow[] = [
     project_id: 'synthetic-productivity',
     org_id: DEMO.orgId,
   },
+  {
+    id: 'office',
+    name: 'Office',
+    hourly_rate_cents: 100,
+    annotation_enabled: false,
+    annotation_rate_cents: 0,
+    project_id: 'synthetic-office',
+    org_id: DEMO.orgId,
+  },
 ];

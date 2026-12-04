@@ -21,7 +21,11 @@ import { sendMessage, useLiveSessionState, useSettings } from '../shared/hooks';
 import { pauseNotice } from '../shared/inactivity';
 import type { LiveSession, Session, StepSummary } from '../shared/types';
 import { fmtDuration, hostOf } from '../shared/utils/format';
-import { LOCAL_WORKFLOW_ENABLED, LOCAL_WORKFLOW_UPLOADS } from '../shared/workflows';
+import {
+  LOCAL_WORKFLOW_ENABLED,
+  LOCAL_WORKFLOW_UPLOADS,
+  OFFICE_WORKFLOW_ID,
+} from '../shared/workflows';
 import EarningsDashboard from './EarningsDashboard';
 import Guide from './Guide';
 import Login from './Login';
@@ -91,6 +95,19 @@ export default function App() {
         });
     }
   }, [liveSession]);
+
+  // Office mode: the popup takes its business look while the Office workflow
+  // is picked or its session is recording. styles.css swaps the accent.
+  const [pickedWorkflow, setPickedWorkflow] = useState<string | null>(null);
+  const shownSession = controlPreview ?? liveSession;
+  const officeMode = shownSession
+    ? shownSession.metadata.workflow?.id === OFFICE_WORKFLOW_ID
+    : pickedWorkflow === OFFICE_WORKFLOW_ID;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (officeMode) root.dataset.mode = 'office';
+    else delete root.dataset.mode;
+  }, [officeMode]);
 
   if (!settings.onboarding_complete) {
     return <Onboarding />;
@@ -374,6 +391,7 @@ export default function App() {
             key={user.uid}
             uid={user.uid}
             busy={!!controlBusy}
+            onSelect={setPickedWorkflow}
             onStart={(id, annotationOptIn, goal) =>
               control('START_CAPTURE', id, annotationOptIn, goal)
             }

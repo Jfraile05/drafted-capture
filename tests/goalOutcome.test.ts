@@ -49,20 +49,23 @@ const goal = (category: SessionGoal['category'], app: SessionGoal['app'] = null)
 });
 
 describe('goal bank', () => {
-  it('lists in-demand goals first and marks the workflow', () => {
-    const productivity = goalsForWorkflow('productivity');
-    assert.ok(productivity.length > 0);
-    const firstPlain = productivity.findIndex((g) => !g.in_demand);
-    assert.ok(productivity.slice(0, firstPlain).every((g) => g.in_demand && g.app));
-    assert.equal(workflowInDemand('productivity'), true);
+  it('gives Excel and PowerPoint goals their own in-demand Office workflow', () => {
+    const office = goalsForWorkflow('office');
+    assert.equal(office.filter((g) => g.app === 'excel').length, 6);
+    assert.equal(office.filter((g) => g.app === 'powerpoint').length, 4);
+    assert.ok(office.every((g) => g.in_demand && g.title));
+    assert.ok(goalsForWorkflow('productivity').every((g) => !g.app));
+    assert.equal(workflowInDemand('office'), true);
+    assert.equal(workflowInDemand('productivity'), false);
     assert.equal(workflowInDemand('flight-booking'), false);
     assert.deepEqual(goalsForWorkflow('unknown-workflow'), []);
   });
 
   it("stores a listed goal with its category and app, or the person's own words", () => {
-    assert.deepEqual(sessionGoal('productivity', { id: 'xl-001' }), {
+    // Office goals keep the productivity category, like the platform lab tasks.
+    assert.deepEqual(sessionGoal('office', { id: 'xl-001' }), {
       id: 'xl-001',
-      text: goalsForWorkflow('productivity').find((g) => g.id === 'xl-001')?.text,
+      text: goalsForWorkflow('office').find((g) => g.id === 'xl-001')?.text,
       category: 'productivity',
       app: 'excel',
     });

@@ -33,9 +33,9 @@ beforeEach(() => {
 });
 
 describe('assignment-only workflow catalog', () => {
-  it('defines exactly the three requested workflows at $1/hour with no annotation bonus', () => {
+  it('defines exactly the four requested workflows at $1/hour with no annotation bonus', () => {
     assert.deepEqual(WORKFLOWS.map((item) => item.name), [
-      'Flight Booking', 'Online Shopping', 'Productivity',
+      'Flight Booking', 'Online Shopping', 'Productivity', 'Office',
     ]);
     assert.ok(WORKFLOWS.every((item) => item.hourly_rate_cents === 100 && !item.annotation_enabled));
     assert.equal(workflowRateLabel(100), '$1/hour');
@@ -178,7 +178,7 @@ describe('workflow start enforcement', () => {
   });
 
   it('stores the goal picked before recording, from the goal list, as the intent', async () => {
-    const live = await startCapture(undefined, 'productivity', false, { id: 'xl-001' });
+    const live = await startCapture(undefined, 'office', false, { id: 'xl-001' });
     assert.equal(live.metadata.goal?.id, 'xl-001');
     assert.equal(live.metadata.goal?.app, 'excel');
     assert.equal(live.metadata.goal?.category, 'productivity');

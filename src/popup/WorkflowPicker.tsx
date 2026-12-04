@@ -1,9 +1,10 @@
-import { Play } from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
-import { type GoalOption, goalsForWorkflow, workflowInDemand } from '../shared/goals';
+import { Briefcase, Play, PresentationChart, Table } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+import { type GoalApp, type GoalOption, goalsForWorkflow, workflowInDemand } from '../shared/goals';
 import { sendMessage } from '../shared/hooks';
 import {
   type AvailableWorkflow,
+  OFFICE_WORKFLOW_ID,
   type WorkflowAccess,
   annotationAvailable,
   selectedWorkflow,
@@ -14,14 +15,19 @@ import {
 export type GoalChoice = { id: string } | { text: string };
 
 const APP_LABEL = { excel: 'Excel', powerpoint: 'PowerPoint' } as const;
+const APP_ICON = { excel: Table, powerpoint: PresentationChart } as const;
+type AppFilter = 'all' | GoalApp;
 
 export default function WorkflowPicker({
   uid,
   busy,
+  onSelect,
   onStart,
 }: {
   uid: string;
   busy: boolean;
+  /** The workflow picked right now, or null while none is ready. */
+  onSelect: (workflowId: string | null) => void;
   onStart: (workflowId: string, annotationOptIn: boolean, goal?: GoalChoice) => void;
 }) {
   const [workflows, setWorkflows] = useState<AvailableWorkflow[]>([]);
@@ -31,8 +37,12 @@ export default function WorkflowPicker({
   const [annotationOptIn, setAnnotationOptIn] = useState(false);
   const [goalId, setGoalId] = useState<string | null>(null);
   const [ownGoal, setOwnGoal] = useState<string | null>(null);
+  const [appFilter, setAppFilter] = useState<AppFilter>('all');
   const selectedDefinition = workflows.find((workflow) => workflow.id === selected);
+  const office = selected === OFFICE_WORKFLOW_ID;
   const goals = selected ? goalsForWorkflow(selected) : [];
+  const shownGoals =
+    office && appFilter !== 'all' ? goals.filter((item) => item.app === appFilter) : goals;
   // Practice sessions stay on the device, so they need no goal.
   const needsGoal = !!selectedDefinition && !selectedDefinition.local_only;
   const goal: GoalChoice | undefined = goalId
@@ -78,6 +88,18 @@ export default function WorkflowPicker({
     };
   }, [uid, retry]);
 
+  useEffect(() => {
+    onSelect(status === 'ready' ? selected : null);
+    return () => onSelect(null);
+  }, [onSelect, selected, status]);
+
+  const chooseFilter = (next: AppFilter) => {
+    setAppFilter(next);
+    // A goal hidden by the filter would still start, so let it go.
+    const goal = goals.find((item) => item.id === goalId);
+    if (goal && next !== 'all' && goal.app !== next) setGoalId(null);
+  };
+
   return (
     <div className="view-in mt-3 space-y-4">
       {status === 'loading' ? (
@@ -114,14 +136,18 @@ export default function WorkflowPicker({
                   setAnnotationOptIn(false);
                   setGoalId(null);
                   setOwnGoal(null);
+                  setAppFilter('all');
                 }}
                 className="peer sr-only"
               />
               <span className="option">
                 <span className="option-radio" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-text">
-                    {workflow.name}
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-text">
+                    {workflow.id === OFFICE_WORKFLOW_ID && (
+                      <Briefcase size={15} weight="bold" className="shrink-0 text-green-ink" />
+                    )}
+                    <span className="truncate">{workflow.name}</span>
                   </span>
                   {workflowInDemand(workflow.id) && (
                     <span className="mt-0.5 block text-[11px] text-text-muted">
@@ -155,11 +181,18 @@ export default function WorkflowPicker({
       )}
       {status === 'ready' && needsGoal && (
         <fieldset className="space-y-1.5" disabled={busy}>
-          <legend className="px-1 pb-1 text-xs font-semibold text-text">
-            Pick your goal before you start
-          </legend>
+          {office ? (
+            <>
+              <legend className="sr-only">Pick your Office task before you start</legend>
+              <OfficeBanner goals={goals} filter={appFilter} onFilter={chooseFilter} />
+            </>
+          ) : (
+            <legend className="px-1 pb-1 text-xs font-semibold text-text">
+              Pick your goal before you start
+            </legend>
+          )}
           <div className="max-h-56 space-y-1.5 overflow-y-auto">
-            {goals.map((option) => (
+            {shownGoals.map((option) => (
               <GoalRow
                 key={option.id}
                 option={option}
@@ -234,16 +267,94 @@ function GoalRow({
       />
       <span className="option min-h-0 items-start py-2">
         <span className="option-radio mt-0.5" aria-hidden="true" />
-        <span className="min-w-0 flex-1 text-xs leading-snug text-text">
-          {(option.in_demand || option.app) && (
-            <span className="mb-0.5 block text-[11px] text-text-muted">
-              {option.in_demand && <InDemandTag />} {option.app && APP_LABEL[option.app]}
-            </span>
-          )}
-          {option.text}
-        </span>
+        {option.title ? (
+          <TitledGoal option={option} checked={checked} />
+        ) : (
+          <span className="min-w-0 flex-1 text-xs leading-snug text-text">
+            {(option.in_demand || option.app) && (
+              <span className="mb-0.5 block text-[11px] text-text-muted">
+                {option.in_demand && <InDemandTag />} {option.app && APP_LABEL[option.app]}
+              </span>
+            )}
+            {option.text}
+          </span>
+        )}
       </span>
     </label>
+  );
+}
+
+/** A compact board row: the short name, with the full task once it is picked. */
+function TitledGoal({ option, checked }: { option: GoalOption; checked: boolean }) {
+  const Icon = option.app ? APP_ICON[option.app] : null;
+  const ref = useRef<HTMLSpanElement>(null);
+  // The full task opens under the row, so keep it inside the scrolling list.
+  useEffect(() => {
+    if (checked) ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [checked]);
+  return (
+    <span ref={ref} className="min-w-0 flex-1 text-xs leading-snug text-text">
+      <span className="flex items-center gap-1.5 font-semibold">
+        {Icon && <Icon size={14} weight="bold" className="shrink-0 text-green-ink" />}
+        <span className="truncate">{option.title}</span>
+        {option.app && (
+          <span className="ml-auto shrink-0 text-[10.5px] font-medium text-text-muted">
+            {APP_LABEL[option.app]}
+          </span>
+        )}
+      </span>
+      {checked ? (
+        <span className="view-in mt-1 block text-text-muted">{option.text}</span>
+      ) : (
+        <span className="sr-only">{option.text}</span>
+      )}
+    </span>
+  );
+}
+
+/** Office mode header: what the mode is, and a filter by app. */
+function OfficeBanner({
+  goals,
+  filter,
+  onFilter,
+}: {
+  goals: GoalOption[];
+  filter: AppFilter;
+  onFilter: (next: AppFilter) => void;
+}) {
+  const filters: AppFilter[] = ['all', 'excel', 'powerpoint'];
+  return (
+    <div className="office-banner view-in mb-2 p-3">
+      <div className="flex items-center gap-2.5">
+        <span className="office-mark" aria-hidden="true">
+          <Briefcase size={17} weight="duotone" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-text">
+            Office mode <InDemandTag />
+          </span>
+          <span className="block text-[11px] leading-snug text-text-muted">
+            Spreadsheets and decks in Excel and PowerPoint for the web
+          </span>
+        </span>
+      </div>
+      <div className="mt-2.5 flex gap-1.5">
+        {filters.map((app) => (
+          <button
+            key={app}
+            type="button"
+            aria-pressed={filter === app}
+            onClick={() => onFilter(app)}
+            className={`chip ${filter === app ? 'chip-on' : ''}`}
+          >
+            {app === 'all' ? 'All' : APP_LABEL[app]}{' '}
+            <span className="tabular-nums opacity-60">
+              {app === 'all' ? goals.length : goals.filter((item) => item.app === app).length}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

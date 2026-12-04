@@ -24,6 +24,8 @@ export interface WorkflowAccess {
 }
 
 export const WORKFLOWS: readonly WorkflowDefinition[] = configuredWorkflows;
+/** Excel and PowerPoint tasks. The popup switches to Office mode for it. */
+export const OFFICE_WORKFLOW_ID = 'office';
 export const LOCAL_WORKFLOW_ENABLED = localWorkflowConfig.enabled;
 /** When true, Generalist sessions upload to Drafted on Stop like any other task,
  *  without a project. When false they stay on this device. */
