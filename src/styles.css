@@ -436,6 +436,58 @@ summary:focus-visible {
     @apply rounded-[14px];
     box-shadow: 0 0 0 1px rgb(var(--c-ink) / 0.08), var(--shot-shadow);
   }
+  /* Dropdowns: a raised button, and a menu that opens in place under it. */
+  .select-trigger {
+    @apply flex min-h-[48px] w-full items-center gap-2.5 px-3.5 text-left disabled:cursor-default;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--surface-shadow);
+    transition: box-shadow var(--dur) var(--ease-out);
+  }
+  .select-trigger:not(:disabled):hover {
+    box-shadow: var(--surface-shadow-lift);
+  }
+  .select-trigger[aria-expanded="true"] {
+    box-shadow: var(--surface-shadow), inset 0 0 0 1px rgb(var(--c-green) / 0.45);
+  }
+  .select-caret {
+    transition: transform var(--dur) var(--ease-out);
+  }
+  .menu {
+    @apply mt-1.5 p-1;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--surface-shadow-lift);
+  }
+  /* The highlighted row shows where the keyboard is, so the menu needs no ring. */
+  .menu:focus {
+    outline: none;
+  }
+  .menu-item {
+    @apply flex min-h-[38px] cursor-pointer items-center gap-2.5 px-2.5 py-1.5 text-[13px] text-text;
+    border-radius: calc(var(--radius) * 0.65);
+  }
+  .menu-item.is-active {
+    background: rgb(var(--c-ink) / 0.07);
+  }
+  /* "Use my own" sits under the listed tasks, set apart by a hairline. */
+  .menu-own {
+    @apply relative mt-[5px];
+  }
+  .menu-own::before {
+    content: "";
+    position: absolute;
+    inset: -3px 10px auto;
+    height: 1px;
+    background: rgb(var(--c-ink) / 0.08);
+  }
+  /* The task once chosen: pressed in, like a filled field. */
+  .task-picked {
+    @apply px-3 py-2.5;
+    border-radius: calc(var(--radius) * 0.75);
+    background: var(--pressed-bg);
+    box-shadow: var(--pressed-shadow), inset 0 0 0 1px rgb(var(--c-green) / 0.3);
+  }
 }
 
 /* Expanding sections open and close smoothly instead of snapping. */
@@ -1269,24 +1321,4 @@ html[data-theme="dark"][data-mode="office"]:not([data-setup]) {
 html[data-theme="light"][data-mode="office"]:not([data-setup]) {
   --atmosphere: radial-gradient(70% 45% at 85% 0%, rgba(37, 99, 235, 0.1), transparent 70%),
     radial-gradient(80% 55% at 0% 0%, #ffffff, transparent 70%), #e7eaf0;
-}
-/* Office mode header: a faint spreadsheet grid under a cobalt wash. */
-.office-banner {
-  border-radius: var(--radius);
-  background: linear-gradient(135deg, rgb(var(--c-green) / 0.16), transparent 65%),
-    repeating-linear-gradient(0deg, rgb(var(--c-ink) / 0.05) 0 1px, transparent 1px 16px),
-    repeating-linear-gradient(90deg, rgb(var(--c-ink) / 0.05) 0 1px, transparent 1px 44px),
-    var(--surface);
-  box-shadow: var(--surface-shadow), inset 0 0 0 1px rgb(var(--c-green) / 0.24);
-}
-.office-mark {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: 10px;
-  color: rgb(var(--c-green-ink));
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px rgb(var(--c-green) / 0.28);
 }
