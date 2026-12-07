@@ -6,6 +6,7 @@ import {
   type AvailableWorkflow,
   LOCAL_WORKFLOW,
   LOCAL_WORKFLOW_ENABLED,
+  OFFICE_WORKFLOW,
   WORKFLOW_ASSIGNMENTS_COLLECTION,
   type WorkflowAccess,
   assignedWorkflows,
@@ -34,16 +35,18 @@ export async function loadWorkflowAccess(
     const assignment = await getDocFromServer(doc(db, WORKFLOW_ASSIGNMENTS_COLLECTION, user.uid));
     workflows = assignedWorkflows(assignment.exists() ? assignment.data() : null);
   } catch (error) {
-    // Without a server answer only Generalist is safe to offer.
+    // Without a server answer only Generalist and Office are safe to offer.
     if (!localMode) throw error;
     workflows = [];
   }
   if ((await getCurrentUser())?.uid !== user.uid) {
     throw new Error('Your account changed. Open Sidekick again.');
   }
-  // Assigned projects first, then Generalist, which is open to everyone.
+  // Assigned projects first, then Generalist and Office, which are open to everyone.
   return {
     uid: user.uid,
-    workflows: localMode ? [...workflows, { ...LOCAL_WORKFLOW }] : workflows,
+    workflows: localMode
+      ? [...workflows, { ...LOCAL_WORKFLOW }, { ...OFFICE_WORKFLOW }]
+      : workflows,
   };
 }

@@ -3,7 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 import './stubs/chrome';
 import { syncQueuedSessions } from '../src/shared/syncQueue';
 import { markSessionDirty, pendingSync } from '../src/shared/syncState';
-import { LOCAL_WORKFLOW, WORKFLOWS, workflowSnapshot } from '../src/shared/workflows';
+import { LOCAL_WORKFLOW, OFFICE_WORKFLOW, WORKFLOWS, workflowSnapshot } from '../src/shared/workflows';
 import type { Session } from '../src/shared/types';
 import { __reset, getSession, putSession, updateSession } from './stubs/db';
 import { submission } from './stubs/submission';
@@ -42,6 +42,16 @@ describe('durable background uploads', () => {
     await syncQueuedSessions({ projectId: '', orgId: '' });
     const saved = await getSession(session.id);
     assert.equal(saved?.submission?.drafted_task_id, 'generalist-upload');
+    assert.equal(pendingSync(saved!), false);
+  });
+
+  it('uploads an Office session on Stop without a project, like Generalist', async () => {
+    const session = archived('office-upload', null);
+    session.metadata.workflow = workflowSnapshot(OFFICE_WORKFLOW);
+    await putSession(session);
+    await syncQueuedSessions({ projectId: '', orgId: '' });
+    const saved = await getSession(session.id);
+    assert.equal(saved?.submission?.drafted_task_id, 'office-upload');
     assert.equal(pendingSync(saved!), false);
   });
 

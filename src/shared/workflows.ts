@@ -36,10 +36,20 @@ export const LOCAL_WORKFLOW: AvailableWorkflow = {
   project_id: null,
   org_id: null,
 };
+/** Office is open to everyone like Generalist, with the same rate and upload rule. */
+export const OFFICE_WORKFLOW: AvailableWorkflow = {
+  ...LOCAL_WORKFLOW,
+  id: OFFICE_WORKFLOW_ID,
+  name: 'Office',
+};
 
-/** Generalist sessions may upload without a Drafted project. */
+/** Generalist and Office sessions may upload without a Drafted project. */
 export function uploadsWithoutProject(workflow: WorkflowDefinition | undefined): boolean {
-  return LOCAL_WORKFLOW_UPLOADS && workflow?.id === LOCAL_WORKFLOW.id && !workflow.local_only;
+  return (
+    LOCAL_WORKFLOW_UPLOADS &&
+    (workflow?.id === LOCAL_WORKFLOW.id || workflow?.id === OFFICE_WORKFLOW_ID) &&
+    !workflow.local_only
+  );
 }
 export const WORKFLOW_ASSIGNMENTS_COLLECTION = 'capture_workflow_assignments';
 export const WORKFLOW_SELECTION_KEY = 'selected_workflow';

@@ -7,6 +7,7 @@ import { getLiveSession } from '../src/shared/storage/live';
 import { loadWorkflowAccess } from '../src/shared/workflowAccess';
 import {
   LOCAL_WORKFLOW,
+  OFFICE_WORKFLOW,
   WORKFLOWS,
   assignedWorkflows,
   selectWorkflow,
@@ -33,9 +34,9 @@ beforeEach(() => {
 });
 
 describe('assignment-only workflow catalog', () => {
-  it('defines exactly the four requested workflows at $1/hour with no annotation bonus', () => {
+  it('defines exactly the three requested workflows at $1/hour with no annotation bonus', () => {
     assert.deepEqual(WORKFLOWS.map((item) => item.name), [
-      'Flight Booking', 'Online Shopping', 'Productivity', 'Office',
+      'Flight Booking', 'Online Shopping', 'Productivity',
     ]);
     assert.ok(WORKFLOWS.every((item) => item.hourly_rate_cents === 100 && !item.annotation_enabled));
     assert.equal(workflowRateLabel(100), '$1/hour');
@@ -98,9 +99,9 @@ describe('assignment-only workflow catalog', () => {
     assert.equal((await loadWorkflowAccess(true, 2000)).uid, 'student');
   });
 
-  it('lists assigned projects first, then Generalist', async () => {
+  it('lists assigned projects first, then Generalist and Office', async () => {
     backend.records.set('capture_workflow_assignments/student', { assignments: [grant('flight-booking'), grant('productivity')] });
-    assert.deepEqual((await loadWorkflowAccess(true)).workflows.map((item) => item.id), ['flight-booking', 'productivity', 'generalist']);
+    assert.deepEqual((await loadWorkflowAccess(true)).workflows.map((item) => item.id), ['flight-booking', 'productivity', 'generalist', 'office']);
   });
 
   it('keeps remembered selection isolated between accounts', async () => {
@@ -114,7 +115,7 @@ describe('workflow start enforcement', () => {
   it('records, pauses, resumes and saves Generalist without a backend assignment', async (t) => {
     backend.failRead = true;
     const access = await loadWorkflowAccess();
-    assert.deepEqual(access.workflows, [LOCAL_WORKFLOW]);
+    assert.deepEqual(access.workflows, [LOCAL_WORKFLOW, OFFICE_WORKFLOW]);
     t.mock.method(chrome.runtime, 'sendMessage', async (message: {type: string}) =>
       message.type === 'WORKFLOW_ACCESS' ? loadWorkflowAccess() : {ok: true},
     );
@@ -177,14 +178,21 @@ describe('workflow start enforcement', () => {
     assert.deepEqual(__sessions.get(id)?.metadata, live.metadata);
   });
 
-  it('stores the goal picked before recording, from the goal list, as the intent', async () => {
+  it('stores the goal picked before recording, from the goal list, as the intent', async (t) => {
+    // Office is open to everyone like Generalist, so no assignment is needed.
+    t.mock.method(chrome.runtime, 'sendMessage', async (message: {type: string}) =>
+      message.type === 'WORKFLOW_ACCESS' ? loadWorkflowAccess() : {ok: true},
+    );
     const live = await startCapture(undefined, 'office', false, { id: 'xl-001' });
+    assert.equal(live.metadata.drafted_project_id, null);
     assert.equal(live.metadata.goal?.id, 'xl-001');
     assert.equal(live.metadata.goal?.app, 'excel');
     assert.equal(live.metadata.goal?.category, 'productivity');
     assert.equal(live.intent, live.metadata.goal?.text);
     const id = await stopCapture();
-    assert.deepEqual(__sessions.get(id ?? '')?.metadata.goal, live.metadata.goal);
+    const saved = __sessions.get(id ?? '');
+    assert.deepEqual(saved?.metadata.goal, live.metadata.goal);
+    assert.equal(saved && pendingSync(saved), true);
   });
 
   it('ignores a goal id that is not on the list for that workflow', async () => {
