@@ -1,5 +1,5 @@
 {
-  "_note": "PLACEHOLDER goal bank until Rodrigo's lands. Goals are grouped by workflow id. app marks Excel and PowerPoint goals, title is the short name the Office board shows, in_demand shows the In demand tag (no pay change).",
+  "_note": "PLACEHOLDER goal bank until Rodrigo's lands. Goals are grouped by workflow id. app marks Excel and PowerPoint goals, title is the short name the Office board shows, in_demand shows the In demand tag (no pay change). done_when lists what a finished session shows (text typed, a clicked label or a key, as case-insensitive regexes), checked only on pages of that app. The Office labels are first guesses to tune from real recordings.",
   "flight-booking": [
     {
       "id": "fb-001",
@@ -48,70 +48,166 @@
       "app": "excel",
       "in_demand": true,
       "title": "Monthly budget",
-      "text": "In Excel for the web, make a monthly budget with five expenses, add a Total row with a SUM formula, and format the amounts as currency."
+      "text": "In Excel for the web, make a monthly budget with five expenses, add a Total row with a SUM formula, and format the amounts as currency.",
+      "done_when": [
+        {
+          "typed": "^=\\s*sum\\b",
+          "clicked": "autosum|^sum$"
+        },
+        {
+          "clicked": "^(currency|accounting)\\b",
+          "typed": "^(currency|accounting)$",
+          "key": "^(ctrl|meta)\\+shift\\+[$4]$"
+        }
+      ]
     },
     {
       "id": "xl-002",
       "app": "excel",
       "in_demand": true,
       "title": "Sales line chart",
-      "text": "In Excel for the web, enter 12 months of sales for two products, insert a line chart comparing them, and give it a title and axis labels."
+      "text": "In Excel for the web, enter 12 months of sales for two products, insert a line chart comparing them, and give it a title and axis labels.",
+      "done_when": [
+        {
+          "clicked": "\\bline\\b"
+        },
+        {
+          "clicked": "chart title"
+        },
+        {
+          "clicked": "axis title"
+        }
+      ]
     },
     {
       "id": "xl-003",
       "app": "excel",
       "in_demand": true,
       "title": "Inventory tracker",
-      "text": "In Excel for the web, list 10 inventory items with quantity and unit price, add a Value column, sort by value, and freeze the header row."
+      "text": "In Excel for the web, list 10 inventory items with quantity and unit price, add a Value column, sort by value, and freeze the header row.",
+      "done_when": [
+        {
+          "typed": "\\*"
+        },
+        {
+          "clicked": "\\bsort\\b"
+        },
+        {
+          "clicked": "freeze"
+        }
+      ]
     },
     {
       "id": "xl-004",
       "app": "excel",
       "in_demand": true,
       "title": "Exam score report",
-      "text": "In Excel for the web, enter exam scores for six students, add an Average row with the AVERAGE function, and highlight scores below 70 in red with conditional formatting."
+      "text": "In Excel for the web, enter exam scores for six students, add an Average row with the AVERAGE function, and highlight scores below 70 in red with conditional formatting.",
+      "done_when": [
+        {
+          "typed": "^=\\s*average\\b",
+          "clicked": "^average$"
+        },
+        {
+          "clicked": "conditional formatting"
+        }
+      ]
     },
     {
       "id": "xl-005",
       "app": "excel",
       "in_demand": true,
       "title": "Loan calculator",
-      "text": "In Excel for the web, build a loan calculator for $20,000 at 6% a year over 5 years, and use the PMT function to show the monthly payment as a positive currency amount."
+      "text": "In Excel for the web, build a loan calculator for $20,000 at 6% a year over 5 years, and use the PMT function to show the monthly payment as a positive currency amount.",
+      "done_when": [
+        {
+          "typed": "^=.*\\bpmt\\b"
+        },
+        {
+          "clicked": "^(currency|accounting)\\b",
+          "typed": "^(currency|accounting)$",
+          "key": "^(ctrl|meta)\\+shift\\+[$4]$"
+        }
+      ]
     },
     {
       "id": "xl-006",
       "app": "excel",
       "in_demand": true,
       "title": "Order lookup",
-      "text": "In Excel for the web, make a Prices sheet with 5 products and an Orders sheet with 6 orders, pull each price into Orders with XLOOKUP, and add a Line Total column."
+      "text": "In Excel for the web, make a Prices sheet with 5 products and an Orders sheet with 6 orders, pull each price into Orders with XLOOKUP, and add a Line Total column.",
+      "done_when": [
+        {
+          "typed": "^=.*\\bxlookup\\b"
+        },
+        {
+          "typed": "\\*"
+        }
+      ]
     },
     {
       "id": "pp-001",
       "app": "powerpoint",
       "in_demand": true,
       "title": "University deck",
-      "text": "In PowerPoint for the web, make a 3-slide deck about your university: a title slide, three reasons to study there, and a closing slide. Apply a design theme."
+      "text": "In PowerPoint for the web, make a 3-slide deck about your university: a title slide, three reasons to study there, and a closing slide. Apply a design theme.",
+      "done_when": [
+        {
+          "clicked": "new slide|duplicate slide",
+          "key": "^(ctrl|meta)\\+m$"
+        },
+        {
+          "clicked": "^design$|designer|design ideas"
+        }
+      ]
     },
     {
       "id": "pp-002",
       "app": "powerpoint",
       "in_demand": true,
       "title": "Revenue chart slide",
-      "text": "In PowerPoint for the web, add a slide with a column chart of quarterly revenue (Q1 120, Q2 150, Q3 135, Q4 180) with a title and data labels."
+      "text": "In PowerPoint for the web, add a slide with a column chart of quarterly revenue (Q1 120, Q2 150, Q3 135, Q4 180) with a title and data labels.",
+      "done_when": [
+        {
+          "clicked": "\\bchart\\b"
+        },
+        {
+          "clicked": "\\bcolumn\\b"
+        },
+        {
+          "clicked": "data labels"
+        }
+      ]
     },
     {
       "id": "pp-003",
       "app": "powerpoint",
       "in_demand": true,
       "title": "Project update deck",
-      "text": "In PowerPoint for the web, make a 4-slide project update with an Agenda slide, a Timeline slide with a table of 3 milestones, and a Next steps slide. Turn on slide numbers except on the title slide."
+      "text": "In PowerPoint for the web, make a 4-slide project update with an Agenda slide, a Timeline slide with a table of 3 milestones, and a Next steps slide. Turn on slide numbers except on the title slide.",
+      "done_when": [
+        {
+          "clicked": "\\btable\\b"
+        },
+        {
+          "clicked": "slide number"
+        }
+      ]
     },
     {
       "id": "pp-004",
       "app": "powerpoint",
       "in_demand": true,
       "title": "Startup pitch deck",
-      "text": "In PowerPoint for the web, make a 5-slide pitch for a campus food delivery app (Problem, Solution, Market, Business model, Ask), with speaker notes on every slide and the Fade transition."
+      "text": "In PowerPoint for the web, make a 5-slide pitch for a campus food delivery app (Problem, Solution, Market, Business model, Ask), with speaker notes on every slide and the Fade transition.",
+      "done_when": [
+        {
+          "clicked": "^fade$"
+        },
+        {
+          "clicked": "\\bnotes\\b"
+        }
+      ]
     }
   ]
 }

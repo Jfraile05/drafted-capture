@@ -1,6 +1,6 @@
 // Did a session reach the outcome its goal asks for? Read from page addresses,
 // titles and the element each step acted on. No screenshots are read.
-import type { SessionGoal } from './goals';
+import { type DoneCheck, type SessionGoal, goalDoneChecks } from './goals';
 import type { Step } from './types';
 import { siteForOrigin } from './urlCategories';
 
@@ -64,13 +64,47 @@ const AUTOSAVE_EDITOR = (step: Step) =>
   POWERPOINT(step) ||
   /(^|\.)(word\.cloud\.microsoft|docs\.google\.com|officeapps\.live\.com)$/.test(host(step));
 
-/** Typing this many times in an editor that saves by itself counts as saved work. */
+/** Typing this many times in an editor that saves by itself counts as saved work.
+ *  Only for goals without done checks. */
 const AUTOSAVE_EDITS = 3;
 
 function editsIn(editor: (step: Step) => boolean, name: string): Signal {
   return {
     name,
     first: (steps) => steps.filter((step) => typed(step) && editor(step))[AUTOSAVE_EDITS - 1],
+  };
+}
+
+const typedText = (step: Step): string =>
+  step.action.type === 'type' ? (step.action.text ?? '') : '';
+const keyCombo = (step: Step): string =>
+  step.action.type === 'key' ? (step.action.key ?? '') : '';
+
+/** Every done check met in the editor. Reached at the step that met the last one. */
+function checksIn(editor: (step: Step) => boolean, checks: DoneCheck[], name: string): Signal {
+  const meets = checks.map((check) => {
+    const tests: Array<[RegExp, (step: Step) => string]> = [];
+    if (check.typed) tests.push([new RegExp(check.typed, 'i'), typedText]);
+    if (check.clicked) tests.push([new RegExp(check.clicked, 'i'), clickedText]);
+    if (check.key) tests.push([new RegExp(check.key, 'i'), keyCombo]);
+    return (step: Step) =>
+      editor(step) &&
+      tests.some(([pattern, read]) => {
+        const value = read(step);
+        return value !== '' && pattern.test(value);
+      });
+  });
+  return {
+    name,
+    first: (steps) => {
+      let last: Step | undefined;
+      for (const meet of meets) {
+        const step = steps.find(meet);
+        if (!step) return undefined;
+        if (!last || step.index > last.index) last = step;
+      }
+      return last;
+    },
   };
 }
 
@@ -94,9 +128,20 @@ function signalsFor(goal: SessionGoal): Signal[] {
           (step) => SHOP_PAGE.test(path(step)) || SHOP_TITLE.test(step.origin.title),
         ),
       ];
-    case 'productivity':
-      if (goal.app === 'excel') return [editsIn(EXCEL, 'excel_edits_saved')];
-      if (goal.app === 'powerpoint') return [editsIn(POWERPOINT, 'powerpoint_edits_saved')];
+    case 'productivity': {
+      const checks = goalDoneChecks(goal.id);
+      if (goal.app === 'excel')
+        return [
+          checks
+            ? checksIn(EXCEL, checks, 'excel_task_checks')
+            : editsIn(EXCEL, 'excel_edits_saved'),
+        ];
+      if (goal.app === 'powerpoint')
+        return [
+          checks
+            ? checksIn(POWERPOINT, checks, 'powerpoint_task_checks')
+            : editsIn(POWERPOINT, 'powerpoint_edits_saved'),
+        ];
       return [
         onStep(
           'save_shortcut',
@@ -105,6 +150,7 @@ function signalsFor(goal: SessionGoal): Signal[] {
         onStep('save_or_send_click', (step) => SAVE_CLICK.test(clickedText(step))),
         editsIn(AUTOSAVE_EDITOR, 'editor_edits_saved'),
       ];
+    }
     default:
       return [];
   }

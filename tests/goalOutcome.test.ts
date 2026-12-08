@@ -78,6 +78,17 @@ describe('goal bank', () => {
     assert.equal(sessionGoal('productivity', { id: 'not-a-goal' }), null);
     assert.equal(sessionGoal('productivity', { text: '   ' }), null);
   });
+
+  it('gives every Office goal done checks that compile', () => {
+    for (const option of goalsForWorkflow('office')) {
+      assert.ok(option.done_when?.length, `${option.id} has no done checks`);
+      for (const check of option.done_when ?? []) {
+        const patterns = [check.typed, check.clicked, check.key].filter(Boolean) as string[];
+        assert.ok(patterns.length > 0, `${option.id} has an empty check`);
+        for (const pattern of patterns) assert.doesNotThrow(() => new RegExp(pattern, 'i'));
+      }
+    }
+  });
 });
 
 describe('outcome checks', () => {
@@ -121,7 +132,54 @@ describe('outcome checks', () => {
     assert.equal(checkOutcome(goal('productivity'), [send])?.signal, 'save_or_send_click');
   });
 
-  it('Excel goals need three edits in Excel for the web, not in another editor', () => {
+  it('xl-001 is done after the SUM formula and the currency format, not after three edits', () => {
+    const budget = sessionGoal('office', { id: 'xl-001' });
+    const book =
+      'https://contoso.sharepoint.com/:x:/r/personal/me/_layouts/15/Doc.aspx?file=Book.xlsx';
+    const edits = [
+      step(0, book, { type: 'type', text: 'Expense' }),
+      step(1, book, { type: 'key', key: 'Enter' }),
+      step(2, book, { type: 'type', text: 'Rent' }),
+    ];
+    assert.equal(checkOutcome(budget, edits)?.status, 'not_reached');
+    const sum = step(3, book, { type: 'type', text: '=SUM(B2:B6)' });
+    assert.equal(checkOutcome(budget, [...edits, sum])?.status, 'not_reached');
+    const currency = step(4, book, { type: 'click' }, click('Currency'));
+    assert.deepEqual(checkOutcome(budget, [...edits, sum, currency]), {
+      status: 'reached',
+      signal: 'excel_task_checks',
+      step_index: 4,
+    });
+    // The currency shortcut works as well as the menu.
+    const shortcut = step(5, book, { type: 'key', key: 'ctrl+shift+$' });
+    assert.equal(checkOutcome(budget, [sum, shortcut])?.step_index, 5);
+  });
+
+  it('done checks only count in the goal app', () => {
+    const budget = sessionGoal('office', { id: 'xl-001' });
+    const sheets = 'https://docs.google.com/spreadsheets/d/1';
+    const elsewhere = [
+      step(0, sheets, { type: 'type', text: '=SUM(B2:B6)' }),
+      step(1, sheets, { type: 'click' }, click('Currency')),
+    ];
+    assert.equal(checkOutcome(budget, elsewhere)?.status, 'not_reached');
+  });
+
+  it('PowerPoint goals use their own done checks', () => {
+    const revenue = sessionGoal('office', { id: 'pp-002' });
+    const deck = 'https://contoso.sharepoint.com/:p:/r/personal/me/deck.pptx';
+    const chart = step(0, deck, { type: 'click' }, click('Chart'));
+    const column = step(1, deck, { type: 'click' }, click('Clustered Column'));
+    assert.equal(checkOutcome(revenue, [chart, column])?.status, 'not_reached');
+    const labels = step(2, deck, { type: 'click' }, click('Data Labels'));
+    assert.deepEqual(checkOutcome(revenue, [chart, column, labels]), {
+      status: 'reached',
+      signal: 'powerpoint_task_checks',
+      step_index: 2,
+    });
+  });
+
+  it('Excel goals without done checks still need three edits in Excel for the web', () => {
     const excel = 'https://excel.cloud.microsoft/open/onedrive/?docId=1';
     const edits = [0, 1, 2].map((i) => step(i, excel, { type: 'type', text: 'x' }));
     assert.equal(
