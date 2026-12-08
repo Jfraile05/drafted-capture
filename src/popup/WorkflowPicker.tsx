@@ -405,6 +405,8 @@ function TaskPicker({
     if (next !== null) {
       setActive(next);
       setOpen(true);
+      // The list shows only a few rows, so keep the highlighted one in view.
+      document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: 'nearest' });
     } else if (event.key === 'Enter' && open) pick(active);
     else if (event.key === 'Escape' && open) setOpen(false);
     else return;
@@ -487,7 +489,8 @@ function TaskPicker({
           role="listbox"
           tabIndex={-1}
           aria-labelledby={labelId}
-          className="menu view-in max-h-[228px] overflow-y-auto"
+          // Two and a half rows, so the Start button stays inside the 600px popup.
+          className="menu view-in max-h-[100px] overflow-y-auto"
           onMouseDown={(event) => event.preventDefault()}
         >
           {matches.map((item, index) => {
