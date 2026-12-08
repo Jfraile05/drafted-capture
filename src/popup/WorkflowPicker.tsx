@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   CaretDown,
   Check,
   MagnifyingGlass,
@@ -13,8 +14,11 @@ import { type GoalOption, goalsForWorkflow, workflowInDemand } from '../shared/g
 import { sendMessage } from '../shared/hooks';
 import {
   type AvailableWorkflow,
+  OFFICE_WORKFLOW_ID,
   type WorkflowAccess,
   annotationAvailable,
+  markOfficeNewsSeen,
+  officeNewsSeen,
   selectedWorkflow,
   workflowRateLabel,
 } from '../shared/workflows';
@@ -43,6 +47,7 @@ export default function WorkflowPicker({
   const [retry, setRetry] = useState(0);
   const [annotationOptIn, setAnnotationOptIn] = useState(false);
   const [choice, setChoice] = useState<GoalChoice | null>(null);
+  const [newsSeen, setNewsSeen] = useState(true);
   const selectedDefinition = workflows.find((workflow) => workflow.id === selected);
   const goals = selected ? goalsForWorkflow(selected) : [];
   // Practice sessions stay on the device, so they need no goal.
@@ -55,6 +60,12 @@ export default function WorkflowPicker({
         ? { text: choice.text.trim() }
         : undefined;
   const labelId = useId();
+  // Point people at Office until they open the workflow list once.
+  const showNews =
+    status === 'ready' &&
+    !newsSeen &&
+    selected !== OFFICE_WORKFLOW_ID &&
+    workflows.some((workflow) => workflow.id === OFFICE_WORKFLOW_ID);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry requests a fresh server access check.
   useEffect(() => {
@@ -73,10 +84,11 @@ export default function WorkflowPicker({
         }
       }
     };
-    void Promise.all([load(), selectedWorkflow(uid)])
-      .then(([access, previous]) => {
+    void Promise.all([load(), selectedWorkflow(uid), officeNewsSeen(uid)])
+      .then(([access, previous, seen]) => {
         if (cancelled) return;
         setWorkflows(access.workflows);
+        setNewsSeen(seen);
         // Keep the last choice, otherwise pick the first so Start is one click.
         setSelected(
           access.workflows.some((item) => item.id === previous)
@@ -103,6 +115,12 @@ export default function WorkflowPicker({
     setSelected(id);
     setAnnotationOptIn(false);
     setChoice(null);
+  };
+  // Saved as soon as the list opens. The news stays up until it closes so nothing jumps.
+  const onMenuOpenChange = (open: boolean) => {
+    if (!showNews) return;
+    if (open) void markOfficeNewsSeen(uid);
+    else setNewsSeen(true);
   };
 
   return (
@@ -131,7 +149,9 @@ export default function WorkflowPicker({
           workflows={workflows}
           selected={selected}
           disabled={busy}
+          news={showNews}
           onChoose={chooseWorkflow}
+          onOpenChange={onMenuOpenChange}
         />
       )}
       {selectedDefinition && annotationAvailable(selectedDefinition) && (
@@ -202,30 +222,40 @@ function WorkflowSelect({
   workflows,
   selected,
   disabled,
+  news,
   onChoose,
+  onOpenChange,
 }: {
   workflows: AvailableWorkflow[];
   selected: string | null;
   disabled: boolean;
+  /** Announce Office above the button and highlight it in the menu. */
+  news: boolean;
   onChoose: (id: string) => void;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const current = workflows.find((workflow) => workflow.id === selected);
   const single = workflows.length < 2;
+  const setOpen = (next: boolean) => {
+    if (next !== open) onOpenChange(next);
+    setOpenState(next);
+  };
 
   useEffect(() => {
     if (open) listRef.current?.focus();
   }, [open]);
 
   const show = () => {
+    const start = news ? OFFICE_WORKFLOW_ID : selected;
     setActive(
       Math.max(
         0,
-        workflows.findIndex((workflow) => workflow.id === selected),
+        workflows.findIndex((workflow) => workflow.id === start),
       ),
     );
     setOpen(true);
@@ -257,10 +287,22 @@ function WorkflowSelect({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
     >
+      {news && (
+        <button
+          type="button"
+          className="news-strip view-in"
+          disabled={disabled}
+          onClick={() => (open ? close(false) : show())}
+        >
+          <span className="news-pill">New</span>
+          <span className="min-w-0 flex-1 truncate">Office tasks: Excel and PowerPoint</span>
+          <ArrowDown size={13} weight="bold" className="shrink-0 text-green-ink" />
+        </button>
+      )}
       <button
         ref={triggerRef}
         type="button"
-        className="select-trigger"
+        className={`select-trigger ${news && !open ? 'is-news' : ''}`}
         aria-label={`Workflow: ${current?.name ?? 'none'}`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -321,7 +363,15 @@ function WorkflowSelect({
                 <span className="flex items-center gap-2">
                   <span className="truncate font-medium">{workflow.name}</span>
                   {workflowInDemand(workflow.id) && <InDemandTag />}
+                  {news && workflow.id === OFFICE_WORKFLOW_ID && (
+                    <span className="news-pill">New</span>
+                  )}
                 </span>
+                {workflow.id === OFFICE_WORKFLOW_ID && (
+                  <span className="block text-[11px] text-text-muted">
+                    Excel and PowerPoint tasks
+                  </span>
+                )}
                 {annotationAvailable(workflow) && (
                   <span className="block text-[11px] text-text-muted">
                     +{workflowRateLabel(workflow.annotation_rate_cents)} annotation
@@ -489,8 +539,8 @@ function TaskPicker({
           role="listbox"
           tabIndex={-1}
           aria-labelledby={labelId}
-          // Two and a half rows, so the Start button stays inside the 600px popup.
-          className="menu view-in max-h-[100px] overflow-y-auto"
+          // Two rows, so Start and the footer stay inside the 600px popup even with the Office news up.
+          className="menu view-in max-h-[92px] overflow-y-auto"
           onMouseDown={(event) => event.preventDefault()}
         >
           {matches.map((item, index) => {

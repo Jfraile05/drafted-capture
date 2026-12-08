@@ -10,6 +10,8 @@ import {
   OFFICE_WORKFLOW,
   WORKFLOWS,
   assignedWorkflows,
+  markOfficeNewsSeen,
+  officeNewsSeen,
   selectWorkflow,
   selectedWorkflow,
   workflowRateLabel,
@@ -108,6 +110,14 @@ describe('assignment-only workflow catalog', () => {
     await selectWorkflow('student', 'productivity');
     assert.equal(await selectedWorkflow('student'), 'productivity');
     assert.equal(await selectedWorkflow('other-student'), null);
+  });
+
+  it('remembers per account that the Office news was seen', async () => {
+    assert.equal(await officeNewsSeen('student'), false);
+    await markOfficeNewsSeen('student');
+    await markOfficeNewsSeen('student');
+    assert.equal(await officeNewsSeen('student'), true);
+    assert.equal(await officeNewsSeen('other-student'), false);
   });
 });
 

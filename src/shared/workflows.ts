@@ -130,3 +130,17 @@ export async function selectWorkflow(uid: string, workflowId: string): Promise<v
     [WORKFLOW_SELECTION_KEY]: { uid, workflow_id: workflowId },
   });
 }
+
+/** Accounts on this device that have opened the workflow list since Office arrived. */
+export const OFFICE_NEWS_KEY = 'office_news_seen';
+
+export async function officeNewsSeen(uid: string): Promise<boolean> {
+  const seen = (await chrome.storage.local.get(OFFICE_NEWS_KEY))[OFFICE_NEWS_KEY];
+  return Array.isArray(seen) && seen.includes(uid);
+}
+
+export async function markOfficeNewsSeen(uid: string): Promise<void> {
+  const seen = (await chrome.storage.local.get(OFFICE_NEWS_KEY))[OFFICE_NEWS_KEY];
+  const list: string[] = Array.isArray(seen) ? seen : [];
+  if (!list.includes(uid)) await chrome.storage.local.set({ [OFFICE_NEWS_KEY]: [...list, uid] });
+}
