@@ -31,7 +31,7 @@ export function App() {
   const liveSession = useLiveSession();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
-  const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  const selectedSession = sessions.find((session) => session.id === selectedSessionId) ?? null;
   const [selectedStepIndex, setSelectedStepIndex] = useState<number | null>(null);
   // The step just viewed, so the list returns to it after closing the details.
   const [lastViewedStep, setLastViewedStep] = useState<number | null>(null);
@@ -52,9 +52,12 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const loadSequence = useRef(0);
+  const pendingAutoSelectNewest = useRef(false);
 
   const loadSessions = useCallback(async (autoSelectNewest = false, quiet = false) => {
     const sequence = ++loadSequence.current;
+    // A focus or storage refresh can supersede this request while it is in flight.
+    pendingAutoSelectNewest.current ||= autoSelectNewest;
     if (!quiet) {
       setLoading(true);
       setLoadError(null);
@@ -65,19 +68,20 @@ export function App() {
       if (!Array.isArray(list)) throw new Error((list as { error?: string })?.error ?? 'No answer');
       if (sequence !== loadSequence.current) return;
       setSessions(list);
-      setSelectedSession((current) =>
-        current ? (list.find((session) => session.id === current.id) ?? null) : current,
-      );
       setLoadError(null);
       // When opened fresh (e.g. right after a capture stops), jump straight
       // into the newest session so the user can label it immediately.
-      if (autoSelectNewest && list.length > 0) {
-        setSelectedSessionId((cur) => cur ?? list[0].id);
-      }
+      const newest = pendingAutoSelectNewest.current ? list[0]?.id : undefined;
+      setSelectedSessionId((current) => {
+        if (current && list.some((session) => session.id === current)) return current;
+        return newest ?? null;
+      });
+      pendingAutoSelectNewest.current = false;
     } catch (err) {
       console.error('Failed to load sessions:', err);
-      if (sequence === loadSequence.current && !quiet) {
-        setLoadError(String(err).replace(/^Error:\s*/, ''));
+      if (sequence === loadSequence.current) {
+        pendingAutoSelectNewest.current = false;
+        if (!quiet) setLoadError(String(err).replace(/^Error:\s*/, ''));
       }
     }
     if (sequence === loadSequence.current) setLoading(false);
@@ -109,24 +113,6 @@ export function App() {
     if (wasActive.current && !isActive) loadSessions(true);
     wasActive.current = isActive;
   }, [isActive, loadSessions]);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (selectedSessionId) {
-      sendMessage<Session | undefined>('GET_SESSION', { id: selectedSessionId })
-        .then((s) => {
-          if (!cancelled) setSelectedSession(s ?? null);
-        })
-        .catch(() => {
-          if (!cancelled) setSelectedSession(null);
-        });
-    } else {
-      setSelectedSession(null);
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedSessionId]);
 
   const taskId = selectedSession?.submission?.drafted_task_id;
   useEffect(() => {
@@ -179,7 +165,6 @@ export function App() {
   };
 
   const handleSessionUpdate = (updatedSession: Session) => {
-    setSelectedSession((current) => (current?.id === updatedSession.id ? updatedSession : current));
     setSessions((prev) => prev.map((s) => (s.id === updatedSession.id ? updatedSession : s)));
   };
 
@@ -192,7 +177,6 @@ export function App() {
       }
       setSessions([]);
       setSelectedSessionId(null);
-      setSelectedSession(null);
     } catch (err) {
       console.error('Failed to clear sessions:', err);
     }
@@ -206,7 +190,6 @@ export function App() {
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
       if (selectedSessionId === sessionId) {
         setSelectedSessionId(null);
-        setSelectedSession(null);
       }
     } catch (err) {
       console.error('Failed to delete session:', err);
@@ -224,6 +207,7 @@ export function App() {
   };
 
   const closeSession = () => {
+    pendingAutoSelectNewest.current = false;
     setSelectedSessionId(null);
     setSelectedStepIndex(null);
     handleClearRange();

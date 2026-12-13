@@ -17,6 +17,7 @@ import { ACTION_ICON_COMPONENT } from '../shared/actionIcons';
 import { activeElapsed, nextTimerTick, pauseTimestamp } from '../shared/activeTime';
 import { signOutUser, useAuth } from '../shared/auth';
 import { backgroundIsStale } from '../shared/buildCheck';
+import { needsSidekickConsent } from '../shared/dataConsent';
 import { sendMessage, useLiveSessionState, useSettings } from '../shared/hooks';
 import { pauseNotice } from '../shared/inactivity';
 import type { LiveSession, Session, StepSummary } from '../shared/types';
@@ -26,6 +27,7 @@ import {
   LOCAL_WORKFLOW_UPLOADS,
   OFFICE_WORKFLOW_ID,
 } from '../shared/workflows';
+import DataConsent from './DataConsent';
 import EarningsDashboard from './EarningsDashboard';
 import Guide from './Guide';
 import Login from './Login';
@@ -120,6 +122,21 @@ export default function App() {
         onSuccess={() => {
           setShowLogin(false);
         }}
+      />
+    );
+  }
+
+  // Asked once per text version, never over a session that is already recording.
+  if (
+    user?.email &&
+    liveLoaded &&
+    !liveSession &&
+    needsSidekickConsent(settings.sidekick_consent_version)
+  ) {
+    return (
+      <DataConsent
+        email={user.email}
+        onSaved={(version) => updateSettings({ sidekick_consent_version: version })}
       />
     );
   }

@@ -17,7 +17,7 @@ function destinationKey(target: Destination) {
 }
 
 function destinationName(target: Destination) {
-  if (target.kind === 'private') return target.job.name + ' · Private job';
+  if (target.kind === 'private') return target.job.name + ' · ' + new URL(target.job.origin).host;
   if (target.kind === 'browser') return target.title + ' · Browser workspace';
   return target.connection.job_id + ' · Connected job';
 }
@@ -52,20 +52,22 @@ export function SovereignUpload({ session }: { session: Session }) {
   const [discovered, setDiscovered] = useState<Destination[]>([]);
   const [consentKey, setConsentKey] = useState('');
   const [status, setStatus] = useState('');
-  const [reviewUrl, setReviewUrl] = useState('');
+  const [receipt, setReceipt] = useState<{ jobName: string; reviewUrl: string }>();
   const [busy, setBusy] = useState(false);
   const segment = session.segments.find((item) => item.id === segmentId) ?? session.segments[0];
   const destinations: Destination[] = connection
     ? [...discovered, { kind: 'connected', connection }]
     : discovered;
-  const destination = destinations.find((item) => destinationKey(item) === destinationId)
-    ?? (destinations.length === 1 ? destinations[0] : undefined);
-  const key = destination && segment ? JSON.stringify([session.id, segment, destinationKey(destination)]) : '';
+  const destination = destinations.find((item) => destinationKey(item) === destinationId);
+  const key = destination && segment
+    ? JSON.stringify([session.id, session.sync?.revision, segment, destinationKey(destination)])
+    : '';
   const consent = Boolean(key && consentKey === key);
 
   async function refresh() {
     setBusy(true);
     setStatus('');
+    setConsentKey('');
     try {
       const tabs = await chrome.tabs.query({});
       const local = await discoverPrivateJobs(tabs);
@@ -88,7 +90,7 @@ export function SovereignUpload({ session }: { session: Session }) {
 
   useEffect(() => {
     setConsentKey('');
-    setReviewUrl('');
+    setReceipt(undefined);
     setStatus('');
   }, [key]);
 
@@ -107,14 +109,14 @@ export function SovereignUpload({ session }: { session: Session }) {
   async function send() {
     if (!destination || !segment || !consent || busy) return;
     setBusy(true);
-    setReviewUrl('');
+    setReceipt(undefined);
     setStatus('Sending reviewed segment…');
     try {
       if (destination.kind === 'private') {
         const payload = reviewedSegment(session, segment.id, destination.job.approvedOrigins);
         const result = await sendReviewedToPrivateJob(destination.job, payload);
-        setReviewUrl(result.reviewUrl);
-        setStatus('Saved to this private job. Verify the demonstrated outcome in Teach.');
+        setReceipt({ jobName: destination.job.name, reviewUrl: result.reviewUrl });
+        setStatus('');
       } else if (destination.kind === 'connected') {
         await sendToConnectedJob(destination.connection, session, segment.id);
         setStatus('Saved to the connected job. Verify the demonstrated outcome in Sidekick.');
@@ -135,12 +137,15 @@ export function SovereignUpload({ session }: { session: Session }) {
 
   return (
     <details className="shrink-0 border-b border-white/[0.06] px-4 py-3"
-      onToggle={(event) => { if (event.currentTarget.open) void refresh(); }}>
-      <summary className="flex cursor-pointer items-center gap-2 text-xs text-green">
-        <GraduationCap size={16} />Send to Sovereign
+      onToggle={(event) => {
+        setConsentKey('');
+        if (event.currentTarget.open && !busy) void refresh();
+      }}>
+      <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-green-ink">
+        <GraduationCap size={16} />Use with Sidekick
       </summary>
-      <div className="mt-3 space-y-3 text-xs text-text-muted">
-        <p>Open your paired private Sidekick or browser workspace, then choose where to send this example.</p>
+      <div className="mt-3 max-h-[50vh] space-y-3 overflow-y-auto px-1 pb-1 text-xs text-text-muted">
+        <p>Choose a reviewed segment and where to send it as teaching evidence. Each send requires your approval.</p>
         <label className="field-label" htmlFor="sovereign-segment">Reviewed segment</label>
         <select id="sovereign-segment" className="field" value={segment?.id ?? ''}
           disabled={busy} onChange={(event) => setSegmentId(event.target.value)}>
@@ -153,14 +158,17 @@ export function SovereignUpload({ session }: { session: Session }) {
         <select id="sovereign-destination" className="field" disabled={busy}
           value={destination ? destinationKey(destination) : ''}
           onChange={(event) => setDestinationId(event.target.value)}>
-          <option value="">Choose a Sovereign workspace or job</option>
+          <option value="">Choose a destination</option>
           {destinations.map((target) => (
             <option key={destinationKey(target)} value={destinationKey(target)}>
               {destinationName(target)}
             </option>
           ))}
         </select>
-        <button type="button" className="text-green" disabled={busy} onClick={() => void refresh()}>Refresh destinations</button>
+        {!destinations.some((target) => target.kind === 'private') && (
+          <p>For a private job, pair your Sovereign tab at localhost:8788, keep it open, and refresh destinations.</p>
+        )}
+        <button type="button" className="text-green-ink" disabled={busy} onClick={() => void refresh()}>Refresh destinations</button>
         <label className="flex items-start gap-2">
           <input type="checkbox" checked={consent} disabled={!key || busy}
             onChange={(event) => setConsentKey(event.target.checked ? key : '')} />
@@ -171,9 +179,12 @@ export function SovereignUpload({ session }: { session: Session }) {
           <PaperPlaneTilt size={14} />Send reviewed example
         </button>
         {status && <p role="status">{status}</p>}
-        {reviewUrl && (
-          <button type="button" className="btn-secondary"
-            onClick={() => void chrome.tabs.create({ url: reviewUrl })}>Open in Sidekick Teach</button>
+        {receipt && (
+          <div className="surface-pressed space-y-2 p-3">
+            <p role="status">Teaching evidence saved to {receipt.jobName}. Verify the demonstrated outcome in Teach.</p>
+            <a className="btn-secondary inline-flex" href={receipt.reviewUrl}
+              target="_blank" rel="noreferrer">Open in Sidekick Teach</a>
+          </div>
         )}
         <details>
           <summary className="cursor-pointer">Connect a hosted private job</summary>

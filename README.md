@@ -34,8 +34,8 @@ Capture supplies the demonstration.
 Sovereign reviews it as evidence, tests the resulting job on fresh cases, and requires approval for a release.
 
 1. Open and pair your private Sovereign workspace at [http://127.0.0.1:8788](http://127.0.0.1:8788/) or [http://localhost:8788](http://localhost:8788/). Keep the tab open with a job ready to accept recordings.
-2. In Capture's review panel, open **Send to Sovereign**, choose a labeled segment and its destination job, then confirm and send.
-3. Follow the receipt into the private job's **Teach** view to review the outcome. Sending the same unchanged segment to the same paired local job returns the existing evidence.
+2. In Capture's review panel, open **Use with Sidekick**, choose a labeled segment and its destination job, then confirm and send.
+3. Choose **Open in Sidekick Teach** on the receipt to review the saved evidence and verify the outcome. Sending the same unchanged segment to the same paired local job returns the existing evidence.
 
 The transfer contains the selected steps and omits screenshots, sensitive inputs, and URL query strings.
 Private jobs accept steps from their approved sites.
@@ -61,7 +61,7 @@ Incognito and uninspectable screens produce no saved frames. [Privacy rules and 
 
 Eligible contributor sessions can sync to Drafted according to your account, selected workflow, and build configuration.
 For local Generalist practice, set `upload` to `false` in [`src/config/local-workflow.json`](src/config/local-workflow.json) before building.
-Sovereign transfers use **Send to Sovereign** and require confirmation for each selected segment.
+Sovereign transfers use **Use with Sidekick** and require confirmation for each selected segment.
 The contributor dashboard shows estimated earnings based on active recording time and the workflow rate saved at start. [Project assignment and sync setup](docs/workflow-assignments.md)
 
 ## Build from source

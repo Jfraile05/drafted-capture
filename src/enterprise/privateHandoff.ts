@@ -79,28 +79,34 @@ export async function sendReviewedToPrivateJob(
     args: [target.origin, target.id, body, `capture:${stable}`],
     func: async (origin: string, id: string, body: string, key: string) => {
       if (location.origin !== origin) return { status: 0 };
-      const response = await fetch(`/v1/deployments/${id}/recordings/session`, {
-        method: 'POST', credentials: 'same-origin', redirect: 'error',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-        signal: AbortSignal.timeout(12000), body,
-      });
-      return { status: response.status, receipt: response.ok ? await response.json() : null };
+      try {
+        const response = await fetch(`/v1/deployments/${id}/recordings/session`, {
+          method: 'POST', credentials: 'same-origin', redirect: 'error',
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+          signal: AbortSignal.timeout(12000), body,
+        });
+        return { status: response.status, receipt: response.ok ? await response.json() : null };
+      } catch {
+        return { status: 0 };
+      }
     },
   });
   const result = response?.result;
-  if (result?.status === 401) throw new Error('Pair the private Sovereign workspace again, then retry.');
-  if (result?.status !== 200) {
+  if (!result?.status) throw new Error('Could not confirm the save. Retry the same segment to recover its receipt.');
+  if (result.status === 401) throw new Error('Pair the private Sovereign workspace again, then retry.');
+  if (result.status !== 200) {
     throw new Error('The private job could not accept this segment. Check that the job is ready and the recorded sites are approved.');
   }
   const receipt = result.receipt;
   if (receipt?.verification !== 'required' || !Array.isArray(receipt.evidence_ids)
-    || receipt.evidence_ids.length !== 1 || !receipt.evidence_ids.every((id: string) => evidenceId.test(id))
+    || receipt.evidence_ids.length !== 1 || !receipt.evidence_ids.every((id: unknown) => typeof id === 'string' && evidenceId.test(id))
     || !Array.isArray(receipt.browser_demo_ids) || receipt.browser_demo_ids.length !== 1
-    || !receipt.browser_demo_ids.every((id: string) => demoId.test(id))) {
+    || !receipt.browser_demo_ids.every((id: unknown) => typeof id === 'string' && demoId.test(id))) {
     throw new Error('Sovereign did not confirm saved teaching evidence. You can retry this segment.');
   }
-  return {
-    evidenceId: receipt.evidence_ids[0] as string,
-    reviewUrl: target.origin + '/?review_capture=' + target.id,
-  };
+  const savedEvidence = receipt.evidence_ids[0] as string;
+  const reviewUrl = new URL('/', target.origin);
+  reviewUrl.searchParams.set('review_capture', target.id);
+  reviewUrl.searchParams.set('evidence', savedEvidence);
+  return { reviewUrl: reviewUrl.href };
 }
