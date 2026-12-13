@@ -52,9 +52,12 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const loadSequence = useRef(0);
+  const pendingAutoSelectNewest = useRef(false);
 
   const loadSessions = useCallback(async (autoSelectNewest = false, quiet = false) => {
     const sequence = ++loadSequence.current;
+    // A focus or storage refresh can supersede this request while it is in flight.
+    pendingAutoSelectNewest.current ||= autoSelectNewest;
     if (!quiet) {
       setLoading(true);
       setLoadError(null);
@@ -71,13 +74,15 @@ export function App() {
       setLoadError(null);
       // When opened fresh (e.g. right after a capture stops), jump straight
       // into the newest session so the user can label it immediately.
-      if (autoSelectNewest && list.length > 0) {
+      if (pendingAutoSelectNewest.current && list.length > 0) {
         setSelectedSessionId((cur) => cur ?? list[0].id);
       }
+      pendingAutoSelectNewest.current = false;
     } catch (err) {
       console.error('Failed to load sessions:', err);
-      if (sequence === loadSequence.current && !quiet) {
-        setLoadError(String(err).replace(/^Error:\s*/, ''));
+      if (sequence === loadSequence.current) {
+        pendingAutoSelectNewest.current = false;
+        if (!quiet) setLoadError(String(err).replace(/^Error:\s*/, ''));
       }
     }
     if (sequence === loadSequence.current) setLoading(false);
@@ -224,6 +229,7 @@ export function App() {
   };
 
   const closeSession = () => {
+    pendingAutoSelectNewest.current = false;
     setSelectedSessionId(null);
     setSelectedStepIndex(null);
     handleClearRange();
