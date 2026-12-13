@@ -311,6 +311,9 @@ export interface Settings {
   /** One-time legal consent captured on first run. */
   consent_accepted: boolean;
   consent_accepted_at: string | null;
+  /** The data licensing text this device last saved an answer to (see dataConsent.ts).
+   *  The answer itself is on the Drafted account. */
+  sidekick_consent_version: string | null;
 }
 
 // ── Message protocol (content/UI → service worker) ───────────────────────────

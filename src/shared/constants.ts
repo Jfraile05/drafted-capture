@@ -94,6 +94,7 @@ export const DEFAULT_SETTINGS: Settings = {
   guide_seen: false,
   consent_accepted: false,
   consent_accepted_at: null,
+  sidekick_consent_version: null,
 };
 
 // ── UI vocab ──────────────────────────────────────────────────────────────

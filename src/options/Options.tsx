@@ -32,6 +32,11 @@ export function Options() {
     alert('Done. Open the Sidekick popup to see the welcome screen.');
   };
 
+  const handleChangeLicensing = () => {
+    updateSettings({ sidekick_consent_version: null });
+    alert('Done. Open the Sidekick popup to answer again.');
+  };
+
   const handleOpenPanel = () => {
     const windowId = windowIdRef.current;
     if (windowId === null) return;
@@ -183,6 +188,13 @@ export function Options() {
               className="btn-ghost text-text-muted"
             >
               Show welcome again
+            </button>
+            <button
+              type="button"
+              onClick={handleChangeLicensing}
+              className="btn-ghost text-text-muted"
+            >
+              Change data licensing answer
             </button>
           </div>
           <p className="text-xs text-text-faint">
