@@ -204,6 +204,7 @@ async function handleMessage(
       return { build: BUILD_ID };
 
     case 'LIST_SESSIONS':
+      await waitForCaptureStop();
       return listSessions();
 
     case 'GET_EARNINGS': {
